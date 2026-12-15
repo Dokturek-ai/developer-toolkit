@@ -1,0 +1,58 @@
+# RISK — medplum-bot-release
+
+## Shrnutí
+
+Riziko: **střední**. Samotný nástroj jen čte lokální soubory a spouští dva offline příkazy, ale jeho výstup ovlivňuje rozhodnutí o vydání klinického kódu na sdílený test. Falešné „v pořádku“ je horší než chyba.
+
+## Přístup k datům
+
+- Prostředí: žádné živé. Živé čtení Medplumu je ve v0.1 vypnuté v kódu. Profily `local-synthetic` a `shared-test` určují jen, jaký záznam a cíl nástroj přijme.
+- Čte: registr schválení v checkoutu `dokturek-medplum` na připnutém commitu, původní ZIP kandidáta a záznam readbacku ve spravovaných složkách.
+- Spouští: `git` (jen čtecí podpříkazy) a `pnpm -s approve:bot-release -- --verify-zip` a `pnpm -s deploy:shared-bot -- --plan-approved-medplum`. Oba jsou offline a nepotřebují přístupové údaje.
+- Nezapisuje nikam kromě dočasné kopie ZIPu, kterou hned smaže.
+- K poskytovateli modelu odchází: čísla běhů, commity, otisky SHA-256, kódy výsledků a čas záznamu. Žádná klinická data, tokeny, URL s podpisem, cesty na disku ani výstup CLI.
+
+## Co se může pokazit
+
+- Agent nebo člověk vezme `not_proven` jako souhlas a pustí výměnu na sdíleném testu.
+- Podvržený ZIP nebo záznam readbacku ve spravované složce.
+- Checkout `dokturek-medplum` na jiném commitu nebo s lokálními změnami registru.
+- Prompt injection přes obsah registru, ZIPu, záznamu nebo výstupu CLI.
+- Operátor po přerušení výměny zapne spouštěče nad smíšenou sadou Botů.
+- Zápis jednotlivého Bota vezme politiku nebo spouštěč z jiného souboru než ze schváleného ZIPu (D-03).
+
+## Ochrany
+
+| Ochrana | Kde platí |
+|---|---|
+| Jen tři nástroje, uzavřený vstup `run_id` + `profile`, neznámý nástroj je chyba protokolu | server |
+| Žádný zápisový příkaz v kódu, živé čtení vypnuté konstantou, test kontroluje zdroják | server, testy |
+| Cíl schválení pevně `https://medplum.test.dokturek.ai` (v allowlistu), `MEDPLUM_BASE_URL` vždy nastavená, bez fallbacku na localhost | server |
+| Checkout: očekávaný remote, připnutý commit, čistý strom; registr čtený z připnutého commitu | server |
+| Právě jedno schválení pro `run_id`, úplná sada osmi Botů a dvanácti souborů zapojení; eRecept odmítnut | server |
+| ZIP: běžný soubor bez symlinku, limit velikosti, SHA-256 proti registru před CLI, neměnná kopie | server |
+| Výstup CLI se jen parsuje a porovnává se schválením; stderr se zahazuje; výstup nástroje jen podle schématu | server, testy |
+| Záznam readbacku: přesný tvar, profil, běh, cíl, čas ne v budoucnosti; vždy `historical_record` s `observed_at` | server, testy |
+| Politiky, spouštěče, přejímka a obnova vždy `not_proven` | server |
+| Přechody do zápisových stavů a obnova jen operátorem | SKILL.md, RUNBOOK.md |
+
+## Co ochrany nepokrývají
+
+- Kdo může zapisovat do `artifact_dir`, `evidence_dir` nebo do checkoutu, může nástroj oklamat. Složky drž `0700` pod svým účtem. Připnutý commit chrání před nečekanou změnou, ne před vědomě podvrženým lokálním commitem.
+- Záznam readbacku je jen tak pravdivý, jak ho operátor uložil. Je to datovaný doklad, ne živé čtení.
+- Nástroj neověřuje účinné politiky, spouštěče v ordinacích, stav fronty ani přejímku lékaře.
+- D-03: neměnnost souborů politik a spouštěčů při ručním zápisu vynucuje jen runbook.
+- Anotace `readOnlyHint` jsou pro klienta informativní; chování vynucuje server.
+
+## Vypnutí a odvolání přístupu
+
+- Claude Code: `/plugin uninstall medplum-bot-release@dokturek-dev-toolkit` nebo vypnutí serveru v `/mcp`.
+- Codex: odebrat blok `[mcp_servers.medplum-bot-release]` z `~/.codex/config.toml`.
+- Smazat `~/.config/dokturek/medplum-bot-release.json`: všechny nástroje pak vrací `CONFIG_MISSING`.
+- Nástroj nemá serverovou část ani vlastní přístupy, na serveru není co odvolávat.
+
+## Vlastník a revize
+
+- Vlastník: @petrsovadina (CODEOWNERS toolkitu)
+- Poslední revize: 2026-12-15, verze 0.1.0 (první verze)
+- Revize nejpozději při: zapnutí živého readbacku, přidání eReceptu, změně CLI nebo registru v `dokturek-medplum`, prvním vydání na sdílený test.

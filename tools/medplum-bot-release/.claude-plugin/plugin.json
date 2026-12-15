@@ -1,0 +1,17 @@
+{
+  "name": "medplum-bot-release",
+  "version": "0.1.0",
+  "description": "Interní nástroj pro přípravu a ověření vydání Botů eNeschopenky z dokturek-medplum: skill, lokální čtecí MCP a operátorský runbook. Nic nezapisuje ani nenasazuje, živé čtení Medplumu je ve v0.1 vypnuté. Jen syntetická data.",
+  "author": {
+    "name": "Doktůrek.ai"
+  },
+  "repository": "https://github.com/Dokturek-ai/developer-toolkit",
+  "keywords": [
+    "medplum",
+    "bots",
+    "release",
+    "eneschopenka",
+    "mcp",
+    "read-only"
+  ]
+}

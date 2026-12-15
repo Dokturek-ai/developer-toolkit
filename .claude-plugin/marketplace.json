@@ -6,7 +6,7 @@
     "url": "https://github.com/Dokturek-ai"
   },
   "description": "Vývojářské nástroje core týmu Doktůrek.ai s přístupem k datům a k Medplumu. Není to běžný marketplace — před použitím čti README.md a RISK.md nástroje.",
-  "version": "0.2.1",
+  "version": "0.3.0",
   "plugins": [
     {
       "name": "medplum-mcp",
@@ -19,6 +19,18 @@
       "category": "developer-tools",
       "tags": ["medplum", "fhir", "mcp", "oauth", "high-risk"],
       "keywords": ["medplum", "fhir", "mcp", "ehr", "oauth", "pkce"]
+    },
+    {
+      "name": "medplum-bot-release",
+      "description": "Příprava a ověření vydání Botů eNeschopenky z dokturek-medplum: skill, lokální čtecí MCP a runbook operátora. Nic nezapisuje ani nenasazuje, živé čtení Medplumu je ve v0.1 vypnuté. Jen syntetická data.",
+      "version": "0.1.0",
+      "author": {
+        "name": "Doktůrek.ai"
+      },
+      "source": "./tools/medplum-bot-release",
+      "category": "developer-tools",
+      "tags": ["medplum", "bots", "release", "mcp", "read-only"],
+      "keywords": ["medplum", "bots", "eneschopenka", "release", "mcp"]
     }
   ]
 }
