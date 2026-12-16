@@ -1,0 +1,8 @@
+# Codex CLI: ukázka, nic se nepřepisuje automaticky. Přidej ručně do ~/.codex/config.toml.
+# Cestu nahraď absolutní cestou ke svému checkoutu developer-toolkit.
+# Konfigurace serveru (checkout dokturek-medplum, připnutý commit, složky) je v
+# ~/.config/dokturek/medplum-bot-release.json, viz config.example.json.
+
+[mcp_servers.medplum-bot-release]
+command = "python3"
+args = ["/ABSOLUTNI/CESTA/developer-toolkit/tools/medplum-bot-release/server/medplum_bot_release.py"]

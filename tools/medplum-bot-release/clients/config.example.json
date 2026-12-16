@@ -1,0 +1,6 @@
+{
+  "medplum_checkout": "/ABSOLUTNI/CESTA/dokturek-medplum",
+  "medplum_tool_commit": "0000000000000000000000000000000000000000",
+  "artifact_dir": "/ABSOLUTNI/CESTA/.local/share/dokturek/medplum-bot-release/artifacts",
+  "evidence_dir": "/ABSOLUTNI/CESTA/.local/share/dokturek/medplum-bot-release/evidence"
+}

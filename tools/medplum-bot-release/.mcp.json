@@ -1,0 +1,8 @@
+{
+  "mcpServers": {
+    "medplum-bot-release": {
+      "command": "python3",
+      "args": ["${CLAUDE_PLUGIN_ROOT}/server/medplum_bot_release.py"]
+    }
+  }
+}
