@@ -1,10 +1,14 @@
-# Runbook operátora: vydání Botů eNeschopenky
+# Runbook operátora: vydání sdílených Medplum Botů
 
 Pro operátora vydání. Agent s pluginem `medplum-bot-release` připraví podklady a ověří je, zápis dělá
 operátor. Postup používá stávající CLI z `dokturek-medplum` a nic z něj nekopíruje. Platí pro izolovaný
 lokální Medplum a pro sdílený test `https://medplum.test.dokturek.ai`. Produkce je mimo rozsah.
 
-Stavy: `PLAN → READY_FOR_OPERATOR → PAUSED → INSTALLED → VERIFIED → RESTORED`, jinak `HOLD`.
+Platí pro každou schválenou sadu. Co se pozastavuje a obnovuje, určuje plán (`invocation` u každého Bota):
+Boti se `subscription` nebo `cron` mají spouštěče, Boti jen s `execute` je nemají a kroky 3 a 7 se jich netýkají.
+
+Stavy: `PLAN → READY_FOR_OPERATOR → PAUSED → INSTALLED → VERIFIED → RESTORED`, jinak `HOLD`. Sada jen s `execute`
+přeskakuje `PAUSED` a `RESTORED`.
 Agent smí doporučit jen `PLAN`, `READY_FOR_OPERATOR` nebo `HOLD`.
 
 ## 0. Než začneš
@@ -17,11 +21,13 @@ Agent smí doporučit jen `PLAN`, `READY_FOR_OPERATOR` nebo `HOLD`.
 
 ## 1. Původní ZIP (bez Medplumu)
 
-Stáhni přesně schválený artefakt, ne `gh run download` a ne znovu zabalený ZIP:
+Stáhni přesně schválený artefakt, ne `gh run download` a ne znovu zabalený ZIP. `$ARTIFACT_NAME` je artefakt
+workflow sady podle `CANDIDATES` v `seed/eneschopenka/approve-bot-release.ts` (dnes `eneschopenka-bots-candidate`,
+`erecept-bots-candidate`, `dekurz-storno-bot-candidate`):
 
 ```bash
 gh api "repos/Dokturek-ai/dokturek-medplum/actions/runs/$RUN_ID/artifacts?per_page=100" \
-  --jq '.artifacts[] | select(.name=="eneschopenka-bots-candidate") | "\(.id) \(.expired) \(.digest)"'
+  --jq '.artifacts[] | select(.name=="'"$ARTIFACT_NAME"'") | "\(.id) \(.expired) \(.digest)"'
 gh api "repos/Dokturek-ai/dokturek-medplum/actions/artifacts/$ARTIFACT_ID/zip" > "$ARTIFACT_DIR/$RUN_ID.zip"
 chmod 0400 "$ARTIFACT_DIR/$RUN_ID.zip"
 ```
@@ -42,6 +48,10 @@ Nikdy nenech `MEDPLUM_BASE_URL` prázdnou: CLI má výchozí hodnotu na localhos
 
 ## 3. Pozastavení (`READY_FOR_OPERATOR → PAUSED`)
 
+Jen pro Boty, které mají v plánu `subscription` nebo `cron`. Sada jen s `execute` místo toho zapíše, kdo smí Bota
+volat (politika Bota a role, které ho najdou podle identifikátoru sdíleného Bota, viz `withSharedBotIdentifier` v dokturek-medplum),
+a pokračuje krokem 4.
+
 Zapiš si snapshot před změnou, jinak nepokračuj:
 
 1. Seznam všech dotčených ordinací a projekt `dokturek-bots`.
@@ -58,8 +68,11 @@ pořadí podle plánu. Bot s `--cron` nebo `--subscription` dostane soubor ze st
 
 ```bash
 pnpm -s deploy:shared-bot -- --name <bot> --code <bot>.js --policy <bot>-access-policy.json \
-  --audit-event-trigger <podle plánu> --audit-event-destination resource [--subscription <soubor>] [--cron eneschopenka-cron.json]
+  --audit-event-trigger <podle plánu> --audit-event-destination <podle plánu> \
+  [--subscription <šablona ze ZIPu>] [--cron <šablona ze ZIPu>] [--set-secret <jméno z plánu>]
 ```
+
+Hodnotu tajemství nastav v prostředí příkazu, ne v argumentu. Do záznamů a chatu patří jen jeho jméno.
 
 Po každé chybě nebo nejasné odpovědi stop. Nespouštěj zápis znovu naslepo: nejdřív krok 5.
 
@@ -89,9 +102,11 @@ Výsledek ulož jako záznam pro agenta do `EVIDENCE_DIR/<run_id>.<profil>.readb
 ```
 
 Pro `local-synthetic` je `target` loopback (`http://127.0.0.1:<port>`). Do záznamu nic nepřidávej:
-agent záznam s jiným tvarem odmítne. Readback dokládá projekt, osm Botů, runtime, audit a SHA-256 skutečných
-bajtů. Nedokládá účinné politiky, spouštěče v ordinacích ani přejímku lékaře. Ty ověř zvlášť:
-politiky všech osmi Botů proti ZIPu (bez `id` a `meta`), spouštěče v každé ordinaci, přístup běžného lékaře.
+agent záznam s jiným tvarem odmítne. Readback dokládá projekt, všechny Boty sady, runtime, audit a SHA-256 skutečných
+bajtů. Nedokládá účinné politiky, spouštěče v ordinacích ani přejímku. Ty ověř zvlášť:
+politiky všech Botů sady proti ZIPu (bez `id` a `meta`), spouštěče v každé ordinaci (jen sada se spouštěči),
+přístup běžného uživatele. U Bota jen s `execute` patří do přejímky kouřové `$execute` se syntetickým vstupem na
+lokálním Medplumu a ověření, že ho najde a smí volat jen role podle jeho politiky.
 
 ## 6. Přerušení uprostřed výměny
 
@@ -105,16 +120,16 @@ Příznaky: chyba nebo timeout u některého Bota, readback nové sady selže, a
    Pokud původní ZIP nemáš nebo vznikla nekompatibilní data, zůstává `HOLD` a rozhoduje vlastník vydání.
 
 Logiku výměny a návratu nad izolovaným driverem pokrývá v dokturek-medplum `seed/eneschopenka/code-only-swap.ts`
-a laboratoř `eneschopenka-swap-lab.yml` nad jednorázovým Medplumem 5.2.15.
+a laboratoř `eneschopenka-swap-lab.yml` nad jednorázovým Medplumem 5.2.15 (zatím jen pro sadu eNeschopenky).
 
 ## 7. Obnova (`VERIFIED → RESTORED`)
 
-Obnov jen spouštěče, které byly aktivní ve snapshotu z kroku 3, a jen v ordinacích ze snapshotu. Nikdy nezapínej
+Jen pro sadu se spouštěči. Obnov jen spouštěče, které byly aktivní ve snapshotu z kroku 3, a jen v ordinacích ze snapshotu. Nikdy nezapínej
 vše podle seznamu v repozitáři. Po obnově přečti stav a porovnej se snapshotem. Rozdíl = `HOLD`.
 Přejímku běžného lékaře na syntetických datech a jakýkoli test proti státní službě spusť jen se samostatným souhlasem.
 
 ## 8. Záznam
 
 Výsledek zapiš do existující evidence (dokturek-docs U4), ne do nového registru: datum UTC, operátor, cíl, projekt,
-verze serveru, `tool_commit`, `run_id`, commit kandidáta, `zip_sha256`, osm Botů s očekávaným a pozorovaným otiskem,
+verze serveru, `tool_commit`, `run_id`, commit kandidáta, `zip_sha256`, všechny Boty sady s očekávaným a pozorovaným otiskem,
 výsledek politik a spouštěčů, obnova, výjimky. Bez přístupových údajů, podepsaných URL a dat pacientů.

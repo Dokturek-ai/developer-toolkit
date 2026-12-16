@@ -1,6 +1,8 @@
 # medplum-bot-release
 
-Interní nástroj pro přípravu a ověření vydání osmi Botů eNeschopenky z repozitáře `dokturek-medplum`. Obsahuje skill, lokální čtecí MCP server a runbook operátora. Nic nezapisuje, nenasazuje ani nezapíná. Živé čtení Medplumu je ve v0.1 vypnuté v kódu.
+Interní nástroj pro přípravu a ověření vydání libovolné sady sdílených Medplum Botů, kterou schválil repozitář `dokturek-medplum` (dnes eNeschopenka, eRecept a `dekurz-storno`). Obsahuje skill, lokální čtecí MCP server a runbook operátora. Nic nezapisuje, nenasazuje ani nezapíná. Živé čtení Medplumu je vypnuté v kódu.
+
+Od v0.2 server nezná žádný konkrétní Bot. Sadu Botů, jejich otisky a zapojení bere ze schválení v registru `medplumBotApprovals`, způsob spuštění (Subscription, Cron, nebo jen `$execute`), audit a jména tajemství z plánu stávajícího CLI. Nová sada Botů v `dokturek-medplum` proto nepotřebuje změnu tohoto nástroje, jen svou schvalovací cestu tam.
 
 Než začneš, přečti [RISK.md](RISK.md).
 
@@ -8,15 +10,26 @@ Než začneš, přečti [RISK.md](RISK.md).
 
 | Část | Co dělá |
 |---|---|
+| MCP `release_list` | Vypíše úplná schválení z registru: `run_id`, commit kandidáta, jména Botů a příznak, zda je běh schválený právě jednou. Nevybírá „nejnovější“. |
 | MCP `release_get` | Najde `run_id` v registru `seed/eneschopenka/gateway-release.json` (`medplumBotApprovals`) na připnutém commitu checkoutu `dokturek-medplum`. Dokládá schválení z Gitu. |
-| MCP `release_plan` | Přečte původní ZIP ze spravované složky, porovná jeho SHA-256 se schválením a spustí stávající CLI: `approve:bot-release --verify-zip` a `deploy:shared-bot --plan-approved-medplum`. Offline, bez přístupových údajů. |
-| MCP `release_verify` | Spojí plán s datovaným záznamem zpětného čtení od operátora. Bez záznamu vrací `not_proven`. Politiky, spouštěče, přejímka a obnova jsou ve v0.1 vždy `not_proven`. |
+| MCP `release_plan` | Přečte původní ZIP ze spravované složky, porovná jeho SHA-256 se schválením a spustí stávající CLI: `approve:bot-release --verify-zip` a `deploy:shared-bot --plan-approved-medplum`. Offline, bez přístupových údajů. Ke každému Botu vrátí způsob spuštění (`subscription`, `cron`, `execute`), nastavení auditu a jména tajemství, která operátor předá přes `--set-secret`. |
+| MCP `release_verify` | Spojí plán s datovaným záznamem zpětného čtení od operátora. Bez záznamu vrací `not_proven`. Politiky, spouštěče, přejímka a obnova jsou vždy `not_proven`; u sady jen s `$execute` jsou spouštěče a obnova `not_applicable` (`NO_TRIGGERS`). |
 | Skill `medplum-bot-release` | Postup pro agenta: pořadí volání, stavy vydání, `HOLD`, předávací záznam. [SKILL.md](skills/medplum-bot-release/SKILL.md) |
 | Runbook | Ruční postup operátora: stažení ZIPu, snapshot, výměna, readback, přerušení, obnova. [RUNBOOK.md](skills/medplum-bot-release/RUNBOOK.md) |
 
-Vstup každého nástroje je jen `run_id` (číslice) a `profile` (`local-synthetic` nebo `shared-test`). Další pole, URL, cesty ani příkazy server odmítne. Výstup odpovídá kontraktu `evidence.schema.json` v0.1 z předávacího balíku: vrstvy `approval`, `target`, `artifact`, `code`, `policy`, `triggers`, `acceptance`, `restore` se stavem `pass`, `fail`, `not_proven` a kódem.
+Vstup `release_get`, `release_plan` a `release_verify` je jen `run_id` (číslice) a `profile` (`local-synthetic` nebo `shared-test`); `release_list` nebere nic. Další pole, URL, cesty ani příkazy server odmítne. Výstup má `schema_version` `0.2` (v0.1 rozšířené o pole Botů `invocation`, `audit_event_trigger`, `audit_event_destination`, `secrets` a stav `not_applicable` ve vrstvách `triggers` a `restore`): vrstvy `approval`, `target`, `artifact`, `code`, `policy`, `triggers`, `acceptance`, `restore` se stavem `pass`, `fail`, `not_proven`, `not_applicable` a kódem.
 
-Nástroj neumí: nasadit Bota, schválit běh (`--apply`), pozastavit nebo obnovit spouštěče, číst FHIR data, stáhnout ZIP, volat ČSSZ nebo SÚKL. eRecept je mimo rozsah v0.1.
+Nástroj neumí: nasadit Bota, schválit běh (`--apply`), pozastavit nebo obnovit spouštěče, číst FHIR data, stáhnout ZIP, volat ČSSZ nebo SÚKL. Neschválený Bot (bez záznamu v `medplumBotApprovals`) nástroj neprovede; po sloučení dokturek-medplum PR #136 ho na sdíleném testu odmítne i `deploy:shared-bot`.
+
+## Nová sada Botů
+
+Aby nástroj uměl novou sadu, nic se tu nemění. V `dokturek-medplum` je potřeba:
+
+1. Workflow kandidáta, které sestaví ZIP s Boty, `MANIFEST.json`, politikou každého Bota (`<bot>-access-policy.json`), `audit-policy.json` a případnými šablonami Subscription a Cron.
+2. Druh kandidáta v `approve:bot-release` (tabulka `CANDIDATES`) a záznam v `medplumBotApprovals` po review.
+3. Případná tajemství v `APPROVED_DEPLOY_SECRETS` (plán je pak vypíše).
+
+Vzorem je `dekurz-storno` (dokturek-medplum PR #135): jeden Bot jen s `$execute`, bez spouštěčů.
 
 ## Předpoklady
 
@@ -73,7 +86,7 @@ V klientovi: zavolej `release_plan` s `run_id` a profilem. Bez konfigurace dosta
 |---|---|---|
 | `CONFIG_MISSING` | Chybí konfigurační soubor | Vytvoř ho podle příkladu. |
 | `CHECKOUT_UNVERIFIED` | Jiný commit, změněné soubory nebo cizí remote | `git status`, srovnej commit s konfigurací. |
-| `RUN_UNAPPROVED` | Běh není v registru na připnutém commitu | Ověř `run_id`. Nový běh musí projít schválením v dokturek-medplum. |
+| `RUN_UNAPPROVED` | Běh není v registru na připnutém commitu, je tam dvakrát, nebo záznam nemá úplný tvar (každý Bot se svou politikou) | Ověř `run_id` přes `release_list`. Nový běh musí projít schválením v dokturek-medplum. |
 | `ARTIFACT_MISSING` | ZIP není ve spravované složce | Stáhni ho podle RUNBOOK.md, krok 1. |
 | `ARTIFACT_MISMATCH` | Jiné bajty, původ, kód nebo zapojení | Nepoužívej ZIP. Stáhni původní artefakt znovu. |
 | `TOOL_UNAVAILABLE` | Chybí `pnpm`, `node_modules` nebo CLI překročilo 120 s | `pnpm install --frozen-lockfile` v checkoutu. |
@@ -100,3 +113,4 @@ Nástroj nemá přihlášení ani tokeny. Odebrání:
 1. Izolovaný readback: `verifyApprovedMedplumZip` v `dokturek-medplum` připouští jen cíl `https://medplum.test.dokturek.ai`, takže CLI neumí ověřit izolovaný lokální Medplum. Potřeba je změna v `dokturek-medplum` přes jeho Spec Kit (samostatná větev a PR).
 2. Čtecí identita: pro sdílený test není potvrzený účet, který jen čte metadata Botů a bajty Binary. Deploy klient má zápis a do MCP nepatří.
 3. D-03: zápis jednotlivého Bota bere politiku a spouštěče z cest. Neměnnost připravené sady vynucuje jen runbook.
+4. Popis vydání: sada Botů, spouštěče a tajemství jsou dnes v kódu `dokturek-medplum` (`CANDIDATES`, `APPROVED_DEPLOY_SECRETS`). Jeden deklarativní soubor na sadu by z nich udělal data a nástroj by je mohl kontrolovat i proti ZIPu. Návrh je mimo tento repozitář.
