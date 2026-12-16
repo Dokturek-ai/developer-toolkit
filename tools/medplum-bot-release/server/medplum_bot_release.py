@@ -1,8 +1,13 @@
 #!/usr/bin/env python3
-"""Lokální čtecí MCP server pro vydávání Botů eNeschopenky (medplum-bot-release v0.1).
+"""Lokální čtecí MCP server pro vydávání sdílených Medplum Botů (medplum-bot-release v0.2).
 
-Tři nástroje: release_get, release_plan, release_verify. Žádný zápis, žádný libovolný příkaz,
-URL ani cesta od modelu. Server jen:
+Obecný pro libovolnou sadu Botů, kterou dokturek-medplum schválil v registru `medplumBotApprovals`
+(dnes eNeschopenka, eRecept a dekurz-storno; nová sada nepotřebuje změnu tohoto serveru). Sadu Botů,
+jejich otisky, zapojení a spouštěče bere server ze schválení a z plánu stávajícího CLI, ne z vlastního
+seznamu.
+
+Čtyři nástroje: release_list, release_get, release_plan, release_verify. Žádný zápis, žádný libovolný
+příkaz, URL ani cesta od modelu. Server jen:
 
 - čte schvalovací registr `seed/eneschopenka/gateway-release.json` v registrovaném checkoutu
   `dokturek-medplum` na připnuté revizi,
@@ -10,7 +15,7 @@ URL ani cesta od modelu. Server jen:
   (`approve:bot-release --verify-zip` a `deploy:shared-bot --plan-approved-medplum`),
 - importuje datovaný záznam zpětného čtení, který uložil operátor do spravované složky.
 
-Živé zpětné čtení z Medplumu je ve v0.1 vypnuté v kódu (LIVE_READBACK_ENABLED). Důvod a podmínky
+Živé zpětné čtení z Medplumu je vypnuté v kódu (LIVE_READBACK_ENABLED). Důvod a podmínky
 zapnutí jsou v README.md a RISK.md. Protokol: MCP přes stdio, JSON-RPC 2.0, jedna zpráva na řádek.
 
 Běží na Pythonu 3.9 jen se standardní knihovnou.
@@ -27,8 +32,8 @@ import sys
 import tempfile
 
 SERVER_NAME = "medplum-bot-release"
-SERVER_VERSION = "0.1.0"
-SCHEMA_VERSION = "0.1"
+SERVER_VERSION = "0.2.0"
+SCHEMA_VERSION = "0.2"
 PROTOCOL_VERSIONS = ("2025-06-18", "2025-03-26", "2024-11-05")
 
 # Cíl, pro který dokturek-medplum schvaluje Medplum kandidáty (MEDPLUM_BOT_TEST_TARGET).
@@ -42,29 +47,20 @@ EXPECTED_REMOTES = (
 MEDPLUM_REPOSITORY = "Dokturek-ai/dokturek-medplum"
 REGISTRY_PATH = "seed/eneschopenka/gateway-release.json"
 
-# Živé čtení z Medplumu je ve v0.1 vypnuté. Zapnutí je změna kódu s review (viz RISK.md),
+# Živé čtení z Medplumu je vypnuté. Zapnutí je změna kódu s review (viz RISK.md),
 # ne volba v konfiguraci: chybí ověřená čistě čtecí identita a CLI neumí izolovaný cíl.
 LIVE_READBACK_ENABLED = False
 
 PROFILES = ("local-synthetic", "shared-test")
-TOOL_NAMES = ("release_get", "release_plan", "release_verify")
-BOTS = tuple(
-    "eneschopenka-" + s
-    for s in ("cislo", "icpe", "lookup", "prefill", "stav", "submit", "fronta", "reconcile")
-)
-WIRING = tuple(
-    sorted(
-        [b + "-access-policy.json" for b in BOTS]
-        + [
-            "audit-policy.json",
-            "eneschopenka-cron.json",
-            "eneschopenka-reconcile-subscription.json",
-            "eneschopenka-submit-subscription.json",
-        ]
-    )
-)
-SCHEDULED = ("eneschopenka-fronta", "eneschopenka-reconcile")
-SUBSCRIBED = ("eneschopenka-submit", "eneschopenka-reconcile")
+TOOL_NAMES = ("release_list", "release_get", "release_plan", "release_verify")
+
+# Tvar schválení a plánu, ne seznam konkrétních Botů. Sadu určuje schválení v dokturek-medplum.
+MAX_BOTS = 32
+BOT_FILE_RE = re.compile(r"^[a-z0-9][a-z0-9-]{0,62}\.js$")
+WIRING_FILE_RE = re.compile(r"^[a-z0-9][a-z0-9.-]{0,126}\.json$")
+SECRET_NAME_RE = re.compile(r"^[A-Z][A-Z0-9_]{0,63}$")
+AUDIT_TRIGGERS = ("always", "never", "on-error", "on-output")
+AUDIT_DESTINATIONS = ("resource", "log")
 
 RUN_RE = re.compile(r"^[0-9]{1,20}$")
 HEX40 = re.compile(r"^[0-9a-f]{40}$")
@@ -84,6 +80,8 @@ CONFIG_ENV = "MEDPLUM_BOT_RELEASE_CONFIG"
 CONFIG_DEFAULT = os.path.join("~", ".config", "dokturek", "medplum-bot-release.json")
 CONFIG_KEYS = ("medplum_checkout", "medplum_tool_commit", "artifact_dir", "evidence_dir")
 
+LIST_INPUT_SCHEMA = {"type": "object", "additionalProperties": False, "properties": {}}
+
 INPUT_SCHEMA = {
     "type": "object",
     "additionalProperties": False,
@@ -95,12 +93,14 @@ INPUT_SCHEMA = {
 }
 
 TOOL_DESCRIPTIONS = {
-    "release_get": "Najde schválený běh eNeschopenky v registru dokturek-medplum na připnuté revizi. "
+    "release_list": "Vypíše schválené běhy sdílených Botů z registru dokturek-medplum na připnuté revizi: "
+    "číslo běhu, commit kandidáta a jména Botů. Nevybírá „nejnovější“; běh volí člověk. Nic nezapisuje.",
+    "release_get": "Najde jeden schválený běh libovolné sady sdílených Botů v registru dokturek-medplum na připnuté revizi. "
     "Dokládá identitu kandidáta a schválení z Gitu, ne nasazení ani provoz. Nic nezapisuje.",
     "release_plan": "Ověří původní schválený ZIP ze spravované složky stávajícím CLI dokturek-medplum "
-    "(--verify-zip a --plan-approved-medplum) a vrátí plán osmi Botů. Offline, bez Medplum přístupu, nic nezapisuje.",
+    "(--verify-zip a --plan-approved-medplum) a vrátí plán Botů včetně způsobu spuštění. Offline, bez Medplum přístupu, nic nezapisuje.",
     "release_verify": "Shrne důkaz o stavu cíle: plán ZIPu a datovaný záznam zpětného čtení od operátora. "
-    "Živé čtení Medplumu je ve v0.1 vypnuté, chybějící důkaz vrací not_proven. Nic nezapisuje.",
+    "Živé čtení Medplumu je vypnuté, chybějící důkaz vrací not_proven. Nic nezapisuje.",
 }
 
 
@@ -123,8 +123,10 @@ def sha256(data):
     return hashlib.sha256(data).hexdigest()
 
 
-def validate_input(arguments):
-    """Uzavřený vstup. Vrací (run_id, profile) nebo None."""
+def validate_input(arguments, tool=None):
+    """Uzavřený vstup. Vrací (run_id, profile), pro release_list (None, None), jinak None."""
+    if tool == "release_list":
+        return (None, None) if arguments in (None, {}) else None
     if not isinstance(arguments, dict) or set(arguments) != {"run_id", "profile"}:
         return None
     run_id, profile = arguments.get("run_id"), arguments.get("profile")
@@ -227,40 +229,58 @@ def read_registry(config, runner):
     return rows
 
 
-def find_approval(rows, run_id):
-    """Právě jeden záznam, eNeschopenka, správný původ a cíl. Žádné „latest“ ani podobné číslo."""
-    matches = [row for row in rows if isinstance(row, dict) and row.get("runId") == run_id]
-    if len(matches) != 1:
-        raise Refusal("approval", "fail", "RUN_UNAPPROVED")
-    row = matches[0]
+def parse_approval(row):
+    """Jeden záznam schválení libovolné sady Botů. Vrací slovník, nebo None, když tvar nesedí."""
+    if not isinstance(row, dict):
+        return None
     artifacts = row.get("artifacts")
-    if not isinstance(artifacts, dict):
-        raise Refusal("approval", "fail", "RUN_UNAPPROVED")
-    names = sorted(artifacts)
-    if names and all(name.startswith("erecept-") for name in names):
-        raise Refusal("approval", "fail", "SCOPE_BLOCKED")
+    wiring = row.get("wiring")
+    digest = row.get("artifactDigest")
     if (
         row.get("repository") != MEDPLUM_REPOSITORY
         or row.get("target") != APPROVAL_TARGET
-        or names != sorted(b + ".js" for b in BOTS)
+        or not isinstance(row.get("runId"), str)
+        or not RUN_RE.match(row["runId"])
         or not isinstance(row.get("commit"), str)
         or not HEX40.match(row["commit"])
-        or not isinstance(row.get("artifactDigest"), str)
-        or not row["artifactDigest"].startswith("sha256:")
-        or not HEX64.match(row["artifactDigest"][7:])
-        or not isinstance(row.get("wiring"), dict)
-        or sorted(row["wiring"]) != list(WIRING)
+        or not isinstance(digest, str)
+        or not digest.startswith("sha256:")
+        or not HEX64.match(digest[7:])
+        or not isinstance(artifacts, dict)
+        or not 1 <= len(artifacts) <= MAX_BOTS
+        or not isinstance(wiring, dict)
+        or not wiring
     ):
-        raise Refusal("approval", "fail", "RUN_UNAPPROVED")
-    for name in names:
-        entry = artifacts[name]
-        if not isinstance(entry, dict) or not isinstance(entry.get("sha256"), str) or not HEX64.match(entry["sha256"]):
-            raise Refusal("approval", "fail", "RUN_UNAPPROVED")
+        return None
+    for name, entry in artifacts.items():
+        if not BOT_FILE_RE.match(name) or not isinstance(entry, dict):
+            return None
+        if not isinstance(entry.get("sha256"), str) or not HEX64.match(entry["sha256"]):
+            return None
+    if not all(isinstance(name, str) and WIRING_FILE_RE.match(name) for name in wiring):
+        return None
+    names = sorted(artifacts)
+    # Každý schválený Bot má v zapojení svou politiku (deploy:shared-bot ji vyžaduje).
+    if any(name[:-3] + "-access-policy.json" not in wiring for name in names):
+        return None
     return {
+        "run_id": row["runId"],
         "commit": row["commit"],
-        "zip_sha256": row["artifactDigest"][7:],
+        "zip_sha256": digest[7:],
         "bots": {name[:-3]: artifacts[name]["sha256"] for name in names},
+        "wiring": sorted(wiring),
     }
+
+
+def find_approval(rows, run_id):
+    """Právě jeden úplný záznam se správným původem a cílem. Žádné „latest“ ani podobné číslo."""
+    matches = [row for row in rows if isinstance(row, dict) and row.get("runId") == run_id]
+    if len(matches) != 1:
+        raise Refusal("approval", "fail", "RUN_UNAPPROVED")
+    approval = parse_approval(matches[0])
+    if approval is None:
+        raise Refusal("approval", "fail", "RUN_UNAPPROVED")
+    return approval
 
 
 # --- artefakt a CLI ---------------------------------------------------------------------------
@@ -334,27 +354,57 @@ def run_cli_plan(config, run_id, approval, zip_bytes, runner):
         plan = parse_last_json(out) if code == 0 else None
         if not plan or plan.get("runId") != run_id or plan.get("baseUrl") != APPROVAL_TARGET:
             raise Refusal("artifact", "fail", "ARTIFACT_MISMATCH", "metadata")
-        bots = plan.get("bots")
-        if not isinstance(bots, list) or sorted(b.get("name") for b in bots if isinstance(b, dict)) != sorted(BOTS):
-            raise Refusal("artifact", "fail", "ARTIFACT_MISMATCH", "metadata")
-        for bot in bots:
-            name = bot["name"]
-            if (
-                bot.get("sha256") != approval["bots"][name]
-                or bot.get("auditEventDestination") != "resource"
-                or bot.get("auditEventTrigger") != ("on-output" if name in SCHEDULED else "always")
-                or bot.get("cron") is not (name in SCHEDULED)
-                or bot.get("subscription") is not (name in SUBSCRIBED)
-                or bot.get("setSecret") != []
-            ):
-                raise Refusal("artifact", "fail", "ARTIFACT_MISMATCH", "metadata")
+        steps = check_plan(plan.get("bots"), approval)
         # Po běhu CLI musí kopie zůstat stejná: vazba ověření na tytéž bajty.
         with open(copy, "rb") as handle:
             if sha256(handle.read()) != approval["zip_sha256"]:
                 raise Refusal("artifact", "fail", "ARTIFACT_MISMATCH", "metadata")
-        return bots
+        return steps
     finally:
         shutil.rmtree(workdir, ignore_errors=True)
+
+
+def check_plan(bots, approval):
+    """Plán CLI musí pokrýt přesně schválené Boty a jejich otisky. Způsob spuštění, audit a tajemství
+    bere server z plánu (zdroj pravdy je CLI dokturek-medplum) a jen kontroluje tvar a vazbu na
+    schválené zapojení. Vrací plán po Botech v pořadí jmen."""
+    if not isinstance(bots, list) or not all(isinstance(b, dict) for b in bots):
+        raise Refusal("artifact", "fail", "ARTIFACT_MISMATCH", "metadata")
+    names = [b.get("name") for b in bots]
+    if (
+        len(names) != len(approval["bots"])
+        or not all(isinstance(n, str) for n in names)
+        or sorted(names) != sorted(approval["bots"])
+    ):
+        raise Refusal("artifact", "fail", "ARTIFACT_MISMATCH", "metadata")
+    wiring = approval["wiring"]
+    has_subscription_file = any(name.endswith("subscription.json") for name in wiring)
+    has_cron_file = any("cron" in name for name in wiring)
+    steps = {}
+    for bot in bots:
+        name = bot["name"]
+        secrets = bot.get("setSecret")
+        if (
+            bot.get("sha256") != approval["bots"][name]
+            or bot.get("auditEventTrigger") not in AUDIT_TRIGGERS
+            or bot.get("auditEventDestination") not in AUDIT_DESTINATIONS
+            or not isinstance(bot.get("cron"), bool)
+            or not isinstance(bot.get("subscription"), bool)
+            or not isinstance(secrets, list)
+            or not all(isinstance(x, str) and SECRET_NAME_RE.match(x) for x in secrets)
+            or (name + "-access-policy.json") not in wiring
+            or (bot["subscription"] and not has_subscription_file)
+            or (bot["cron"] and not has_cron_file)
+        ):
+            raise Refusal("artifact", "fail", "ARTIFACT_MISMATCH", "metadata")
+        invocation = [kind for kind in ("subscription", "cron") if bot[kind]] or ["execute"]
+        steps[name] = {
+            "invocation": invocation,
+            "audit_event_trigger": bot["auditEventTrigger"],
+            "audit_event_destination": bot["auditEventDestination"],
+            "secrets": sorted(secrets),
+        }
+    return steps
 
 
 # --- záznam operátora ------------------------------------------------------------------------
@@ -406,20 +456,21 @@ def readback_layer(record, approval):
     if set(readback) != {"runId", "projectId", "bots"} or readback["runId"] != record["run_id"]:
         raise Refusal("code", "not_proven", "RECORD_INVALID", "unavailable")
     bots = readback["bots"]
-    if not isinstance(bots, list) or len(bots) != len(BOTS):
+    expected = approval["bots"]
+    if not isinstance(bots, list) or len(bots) != len(expected):
         raise Refusal("code", "not_proven", "RECORD_INVALID", "unavailable")
     observed, ids = {}, set()
     for bot in bots:
         if not isinstance(bot, dict) or set(bot) != {"name", "id", "sha256"}:
             raise Refusal("code", "not_proven", "RECORD_INVALID", "unavailable")
-        if bot["name"] not in BOTS or bot["name"] in observed or not isinstance(bot["sha256"], str) or not HEX64.match(bot["sha256"]):
+        if bot["name"] not in expected or bot["name"] in observed or not isinstance(bot["sha256"], str) or not HEX64.match(bot["sha256"]):
             raise Refusal("code", "not_proven", "RECORD_INVALID", "unavailable")
         if not isinstance(bot["id"], str) or bot["id"] in ids:
             raise Refusal("code", "not_proven", "RECORD_INVALID", "unavailable")
         ids.add(bot["id"])
         observed[bot["name"]] = bot["sha256"]
-    matching = [name for name in BOTS if observed[name] == approval["bots"][name]]
-    if len(matching) == len(BOTS):
+    matching = [name for name in sorted(expected) if observed[name] == expected[name]]
+    if len(matching) == len(expected):
         return "pass", "READBACK_MATCH", observed
     if matching:
         return "fail", "MIXED_RELEASE", observed
@@ -459,7 +510,7 @@ def evaluate(tool, run_id, profile, environ=None, runner=run_fixed):
         result["candidate_commit"] = approval["commit"]
         result["zip_sha256"] = approval["zip_sha256"]
         result["evidence_mode"] = "metadata"
-        result["bots"] = [{"name": n, "expected_sha256": approval["bots"][n]} for n in BOTS]
+        result["bots"] = [{"name": n, "expected_sha256": approval["bots"][n]} for n in sorted(approval["bots"])]
         checks.append({"layer": "approval", "status": "pass", "code": "APPROVED"})
         checks.append(target_check(profile))
         if tool == "release_get":
@@ -467,7 +518,9 @@ def evaluate(tool, run_id, profile, environ=None, runner=run_fixed):
         zip_bytes = read_artifact(config, run_id)
         if sha256(zip_bytes) != approval["zip_sha256"]:
             raise Refusal("artifact", "fail", "ARTIFACT_MISMATCH", "metadata")
-        run_cli_plan(config, run_id, approval, zip_bytes, runner)
+        steps = run_cli_plan(config, run_id, approval, zip_bytes, runner)
+        for bot in result["bots"]:
+            bot.update(steps[bot["name"]])
         checks.append({"layer": "artifact", "status": "pass", "code": "ARTIFACT_MATCH"})
         if tool == "release_plan":
             return result
@@ -486,37 +539,76 @@ def evaluate(tool, run_id, profile, environ=None, runner=run_fixed):
         return result
 
 
-def append_unproven_runtime(checks, code_code):
+def list_releases(environ=None, runner=run_fixed):
+    """Seznam úplných schválení pro sdílený test, v pořadí registru. Neúplné záznamy jen spočítá."""
+    environ = os.environ if environ is None else environ
+    result = {"schema_version": SCHEMA_VERSION, "tool": "release_list", "evaluated_at": now_utc(), "checks": []}
+    try:
+        config = load_config(environ)
+        result["tool_commit"] = verify_checkout(config, runner)
+        rows = read_registry(config, runner)
+    except Refusal as refusal:
+        result["checks"].append({"layer": refusal.layer, "status": refusal.status, "code": refusal.code})
+        return result
+    approvals, skipped = [], 0
+    for row in rows:
+        approval = parse_approval(row)
+        if approval is None:
+            skipped += 1
+            continue
+        approvals.append({"run_id": approval["run_id"], "candidate_commit": approval["commit"], "bots": sorted(approval["bots"])})
+    # Počítá všechny řádky registru se stejným runId, i neúplné: find_approval je odmítne stejně.
+    counts = {}
+    for row in rows:
+        if isinstance(row, dict) and isinstance(row.get("runId"), str):
+            counts[row["runId"]] = counts.get(row["runId"], 0) + 1
+    for item in approvals:
+        # Dvakrát schválený běh release_get odmítne; seznam to musí říct stejně.
+        item["unique"] = counts[item["run_id"]] == 1
+    result["approvals"] = approvals
+    result["skipped"] = skipped
+    result["checks"].append({"layer": "approval", "status": "pass", "code": "REGISTRY_READ"})
+    return result
+
+
+def append_unproven_runtime(checks, code_code, bots=None):
+    """Doplní vrstvy, které server nedokládá. Sada jen s `$execute` (žádná Subscription ani Cron)
+    nemá spouštěče: `triggers` a `restore` jsou pak not_applicable, ne not_proven."""
     present = {c["layer"] for c in checks}
     if "code" not in present:
         checks.append({"layer": "code", "status": "not_proven", "code": code_code})
+    execute_only = bool(bots) and all(b.get("invocation") == ["execute"] for b in bots)
     for layer, code in (("policy", "POLICY_NOT_PROVEN"), ("triggers", "TRIGGERS_NOT_PROVEN"), ("acceptance", "ACCEPTANCE_NOT_PROVEN"), ("restore", "RESTORE_NOT_PROVEN")):
-        if layer not in present:
+        if layer in present:
+            continue
+        if execute_only and layer in ("triggers", "restore"):
+            checks.append({"layer": layer, "status": "not_applicable", "code": "NO_TRIGGERS"})
+        else:
             checks.append({"layer": layer, "status": "not_proven", "code": code})
 
 
 def verify_layers(result, config, run_id, profile, approval):
     checks = result["checks"]
-    if LIVE_READBACK_ENABLED:  # pragma: no cover - ve v0.1 nedosažitelné
+    if LIVE_READBACK_ENABLED:  # pragma: no cover - dokud je živé čtení vypnuté, nedosažitelné
         raise Refusal("code", "not_proven", "READBACK_UNAVAILABLE", "unavailable")
     try:
         record = read_record(config, run_id, profile)
     except Refusal as refusal:
         result["evidence_mode"] = "unavailable"
         checks.append({"layer": "code", "status": refusal.status, "code": refusal.code})
-        append_unproven_runtime(checks, refusal.code)
+        append_unproven_runtime(checks, refusal.code, result.get("bots"))
         return
     if record is None:
         result["evidence_mode"] = "unavailable"
         checks.append({"layer": "code", "status": "not_proven", "code": "READBACK_UNAVAILABLE"})
-        append_unproven_runtime(checks, "READBACK_UNAVAILABLE")
+        append_unproven_runtime(checks, "READBACK_UNAVAILABLE", result.get("bots"))
         return
     try:
         status, code, observed = readback_layer(record, approval)
     except Refusal as refusal:
         result["evidence_mode"] = "unavailable"
         checks.append({"layer": "code", "status": refusal.status, "code": refusal.code})
-        append_unproven_runtime(checks, refusal.code)
+        append_unproven_runtime(checks, refusal.code, result.get("bots"))
         return
     result["evidence_mode"] = "historical_record"
     result["observed_at"] = record["observed_at"]
@@ -524,7 +616,7 @@ def verify_layers(result, config, run_id, profile, approval):
     for bot in result.get("bots", []):
         if bot["name"] in observed:
             bot["observed_sha256"] = observed[bot["name"]]
-    append_unproven_runtime(checks, code)
+    append_unproven_runtime(checks, code, result.get("bots"))
 
 
 # --- MCP přes stdio ---------------------------------------------------------------------------
@@ -536,7 +628,7 @@ def tool_list():
             "name": name,
             "title": name,
             "description": TOOL_DESCRIPTIONS[name],
-            "inputSchema": INPUT_SCHEMA,
+            "inputSchema": LIST_INPUT_SCHEMA if name == "release_list" else INPUT_SCHEMA,
             "annotations": {"readOnlyHint": True, "destructiveHint": False, "idempotentHint": True, "openWorldHint": False},
         }
         for name in TOOL_NAMES
@@ -575,11 +667,14 @@ def handle(message, environ=None, runner=run_fixed):
         name = params.get("name")
         if name not in TOOL_NAMES:
             return error_response(msg_id, -32602, "Unknown tool")
-        parsed = validate_input(params.get("arguments"))
+        parsed = validate_input(params.get("arguments"), name)
         if parsed is None:
             body = {"error": "INPUT_INVALID"}
             return {"jsonrpc": "2.0", "id": msg_id, "result": {"content": [{"type": "text", "text": json.dumps(body)}], "isError": True}}
-        result = evaluate(name, parsed[0], parsed[1], environ, runner)
+        if name == "release_list":
+            result = list_releases(environ, runner)
+        else:
+            result = evaluate(name, parsed[0], parsed[1], environ, runner)
         text = json.dumps(result, ensure_ascii=False, sort_keys=True)
         return {"jsonrpc": "2.0", "id": msg_id, "result": {"content": [{"type": "text", "text": text}], "structuredContent": result, "isError": False}}
     return error_response(msg_id, -32601, "Method not found")
