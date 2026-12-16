@@ -628,6 +628,7 @@ class ListReleases(unittest.TestCase):
             approval_row(RUN, BOT_SHA),
             approval_row(OTHER_RUN, demo, bots=("demo-echo",), wiring=["audit-policy.json", "demo-echo-access-policy.json"]),
             approval_row("900000000003", BOT_SHA, target="https://medplum.example.invalid"),
+            approval_row(RUN, BOT_SHA, target="https://medplum.example.invalid"),
             approval_row("900000000004", demo, bots=("demo-echo",), wiring=["audit-policy.json", "demo-echo-access-policy.json"]),
             approval_row("900000000004", demo, bots=("demo-echo",), wiring=["audit-policy.json", "demo-echo-access-policy.json"]),
         ]
@@ -638,8 +639,8 @@ class ListReleases(unittest.TestCase):
             result = reply["result"]["structuredContent"]
             self.assertEqual([a["run_id"] for a in result["approvals"]], [RUN, OTHER_RUN, "900000000004", "900000000004"])
             self.assertEqual(result["approvals"][1]["bots"], ["demo-echo"])
-            self.assertEqual([a["unique"] for a in result["approvals"]], [True, True, False, False])
-            self.assertEqual(result["skipped"], 1)
+            self.assertEqual([a["unique"] for a in result["approvals"]], [False, True, False, False])
+            self.assertEqual(result["skipped"], 2)
             self.assertEqual(result["tool_commit"], lab.commit)
             self.assertEqual(cli.cli_calls(), [])
         finally:

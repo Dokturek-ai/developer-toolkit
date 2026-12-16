@@ -557,9 +557,11 @@ def list_releases(environ=None, runner=run_fixed):
             skipped += 1
             continue
         approvals.append({"run_id": approval["run_id"], "candidate_commit": approval["commit"], "bots": sorted(approval["bots"])})
+    # Počítá všechny řádky registru se stejným runId, i neúplné: find_approval je odmítne stejně.
     counts = {}
-    for item in approvals:
-        counts[item["run_id"]] = counts.get(item["run_id"], 0) + 1
+    for row in rows:
+        if isinstance(row, dict) and isinstance(row.get("runId"), str):
+            counts[row["runId"]] = counts.get(row["runId"], 0) + 1
     for item in approvals:
         # Dvakrát schválený běh release_get odmítne; seznam to musí říct stejně.
         item["unique"] = counts[item["run_id"]] == 1
