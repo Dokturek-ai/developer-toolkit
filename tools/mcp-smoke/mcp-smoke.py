@@ -464,7 +464,7 @@ def medplum_token(args):
                 log("OK" if where else "WARN", "refresh token storage", where or "no secure store available, not saved")
             return tokens, meta, None
         except SmokeError as e:
-            # Medplum 5.2.1-5.2.8 rejects refresh for defaultOAuthClients with "Invalid client".
+            # Medplum 5.2.1-5.2.19 rejects refresh for defaultOAuthClients with "Invalid client"; fixed in 5.2.20 (#11770).
             log("WARN", "refresh_token grant", "%s: %s; falling back to browser sign-in" % (e.kind, e))
     tokens = authorize_interactive(meta)
     log("OK", "authorization_code + PKCE S256", "scope: %s, expires_in: %s, refresh token: %s" % (
