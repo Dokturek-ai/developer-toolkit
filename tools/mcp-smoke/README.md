@@ -4,7 +4,7 @@
 
 > Původní síťové sondy v tomto návodu jsou z 29. 10. 2026. Dne 19. 11. 2026 vrátil připojený testovací konektor v aplikaci FHIR metadata s verzí `5.2.15-4d86215`, počet číselníků přes `fhir-request` a zástupný dokument přes `search`. Samostatný skript i obnova relace v aplikaci čekají na ověření s reálnými přístupy (§6).
 > **Značky:** [Z] zjištěno (kód, odpověď serveru, test), [N] neověřeno, [P] návrh.
-> **Zdroje:** Medplum `v5.2.1` (`e0db1fc`, build hlášený `/healthcheck` k 29. 10. 2026; od 9. 11. 2026 server hlásí `5.2.15-4d86215`), `@modelcontextprotocol/sdk` 1.30.1 (verze pinovaná v Medplum serveru), `Dokturek-ai/dokturek-medplum` `18b53e7` (`integrations/openai/`), Claude Code 2.1.312.
+> **Zdroje:** Medplum `v5.2.1` (`e0db1fc`, build hlášený `/healthcheck` k 29. 10. 2026; od 9. 11. 2026 server hlásí `5.2.15-4d86215`), `@modelcontextprotocol/sdk` 1.30.1 (verze pinovaná v Medplum serveru 5.2.1; Medplum 5.2.15 i 5.2.20 pinují 1.32.2), `Dokturek-ai/dokturek-medplum` `18b53e7` (`integrations/openai/`), Claude Code 2.1.312.
 
 ## 1. Servery
 
@@ -65,7 +65,7 @@ Původní server vracel pevný `dummy-doc`. V připojené aplikaci vrátil `sear
 
 ### N3. Původní chybu `-32603` se nepodařilo při opakování potvrdit
 
-SDK 1.30.1 výjimku z handleru nástroje převede na výsledek s `isError: true` (`dist/cjs/server/mcp.js:144`). Neznámý nástroj skončí také jako `isError` (`-32602` v textu).
+SDK 1.30.1 (Medplum 5.2.1) výjimku z handleru nástroje převede na výsledek s `isError: true` (`dist/cjs/server/mcp.js:144`). Neznámý nástroj skončí také jako `isError` (`-32602` v textu).
 
 Replika `mcp/routes.ts` a `mcp/server.ts` (bezstavový `StreamableHTTPServerTransport`) to potvrdila: `initialize`, `notifications/initialized` (`202`), `tools/list` i `search` prošly.
 
@@ -73,7 +73,7 @@ Pozdější `GET metadata` z připojené aplikace prošel. Příčina dřívěj�
 
 ### N4. Obnova tokenu výchozího klienta může vrátit `Invalid client`
 
-Lokální test Medplumu 5.2.15 bez opravy reprodukoval `Invalid client` při obnově tokenu výchozího klienta z `defaultOAuthClients`. Po opravě obnovu ověřil lokální test. Nasazení opravy a obnova tokenu v připojené aplikaci zůstávají neověřené. [Oprava a ověření](https://github.com/Dokturek-ai/dokturek-medplum/pull/40)
+Lokální test Medplumu 5.2.15 bez opravy reprodukoval `Invalid client` při obnově tokenu výchozího klienta z `defaultOAuthClients`. Po opravě obnovu ověřil lokální test. Nasazení opravy a obnova tokenu v připojené aplikaci zůstávají neověřené. [Oprava a ověření](https://github.com/Dokturek-ai/dokturek-medplum/pull/40). Upstream chyba trvá do Medplumu 5.2.19 a je opravená v 5.2.20 ([medplum/medplum#11770](https://github.com/medplum/medplum/pull/11770)).
 
 ## 5. Ověřovací skript `mcp-smoke.py`
 
