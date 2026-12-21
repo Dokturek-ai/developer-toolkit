@@ -24,6 +24,19 @@ LOOKALIKES = (
 )
 
 
+class DocsLinkTest(unittest.TestCase):
+    BASE = "https://github.com/Dokturek-ai/dokturek-docs/blob/main/"
+
+    def test_numbered_root_paths_are_rejected(self):
+        for path in ("07-reference/prostredi.md", "10-rozhodnuti.md"):
+            with self.subTest(path=path):
+                self.assertEqual(len(check_repo.docs_link_problems("[x](" + self.BASE + path + ")")), 1)
+
+    def test_current_structure_passes(self):
+        text = self.BASE + "wiki/provoz/prostredi.md " + self.BASE + "zdroje/audity/47-audit/10-mcp.md"
+        self.assertEqual(check_repo.docs_link_problems(text), [])
+
+
 class DokturekHostTest(unittest.TestCase):
     def test_allowed_hosts_pass_in_any_form(self):
         texts = [
