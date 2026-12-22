@@ -25,7 +25,7 @@ Nástroj, který čte nebo mění data, přihlašuje se k našim systémům nebo
 
 ## Verzování
 
-Každá změna nástroje zvyšuje `version` v jeho `plugin.json` i ve stejném záznamu v `marketplace.json` (semver). Bez zvýšení verze se změna kolegům v Claude Code nemusí projevit. Nástroj bez `plugin.json` (např. `mcp-smoke`) verzi nemá: změnu zapiš s datem do sekce „Vlastník a revize“ v jeho `RISK.md`.
+Každá změna nástroje zvyšuje `version` v jeho `plugin.json` i ve stejném záznamu v `marketplace.json` (semver). Bez zvýšení verze se změna kolegům v Claude Code neprojeví, proto na ni CI selže. Nástroj bez `plugin.json` (např. `mcp-smoke`) verzi nemá: změnu zapiš s datem do sekce „Vlastník a revize“ v jeho `RISK.md`.
 
 ## Nový hostitel nebo prostředí
 
