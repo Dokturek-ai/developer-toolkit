@@ -57,6 +57,7 @@ Riziko: **střední**. Samotný nástroj jen čte lokální soubory a spouští 
 ## Vlastník a revize
 
 - Vlastník: @petrsovadina (CODEOWNERS toolkitu)
-- Poslední revize: 2026-12-16, verze 0.2.0 (obecná sada Botů místo osmi Botů eNeschopenky, nástroj `release_list`, způsob spuštění z plánu CLI, `NO_TRIGGERS` pro sadu jen s `$execute`; ochrany zápisu beze změny)
+- Revize dokumentace: 2026-12-22, verze 0.2.1, jen text, bez změny konfigurace a chování. README má na začátku oddíl „Jak nástroj správně použít“.
+- Poslední věcná revize: 2026-12-16, verze 0.2.0 (obecná sada Botů místo osmi Botů eNeschopenky, nástroj `release_list`, způsob spuštění z plánu CLI, `NO_TRIGGERS` pro sadu jen s `$execute`; ochrany zápisu beze změny)
 - Předchozí: 2026-12-15, verze 0.1.0 (první verze)
 - Revize nejpozději při: zapnutí živého readbacku, změně CLI nebo registru v `dokturek-medplum`, zavedení popisu vydání, prvním vydání na sdílený test.

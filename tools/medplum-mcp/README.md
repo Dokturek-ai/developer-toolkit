@@ -4,6 +4,29 @@ Připojí tvého agenta k MCP serveru Medplumu v prostředí dev-pre-production 
 
 Než začneš, přečti [RISK.md](RISK.md). Nástroj umí i mazat.
 
+## Jak nástroj správně použít
+
+> [!IMPORTANT]
+> Nástroj umí data měnit i mazat. Pracuj jen se syntetickými daty, přihlas se účtem s co nejužšími právy (ne správcem projektu) a každé potvrzení zápisu přečti, než ho schválíš.
+
+| Otázka | Odpověď |
+| --- | --- |
+| **Kdy ho použít?** | Potřebuješ, aby agent přečetl nebo na testovacím Medplumu změnil FHIR data, třeba při ladění nebo přípravě syntetických scénářů. |
+| **Kdy ne?** | Hledáš informaci v dokumentaci Medplumu: použij plugin `medplum` z marketplace `dokturek-team`. S daty skutečných pacientů nástroj nepoužívej nikdy. |
+| **Co připravit?** | Účet na testovacím Medplumu, Claude Code s pluginem a přesně popsaný dotaz: typ zdroje, filtr, počet záznamů. Začni čtením. |
+| **Co dostaneš?** | Odpověď FHIR API podle práv tvého účtu. V Claude Code pluginu se hook před každým zápisem zeptá; v Codexu, Claude Desktopu a při ruční konfiguraci hook není. |
+| **Co zkontrolovat?** | Metodu, cestu a tělo požadavku v potvrzení. Po zápisu nech agenta záznam znovu přečíst. |
+
+Zkopíruj a uprav podle svého úkolu:
+
+```text
+Přes Medplum fhir-request proveď jen GET.
+Cesta: Patient?_count=5&_elements=id,active
+Vypiš počet vrácených záznamů a jejich id. Nic neměň.
+```
+
+Cestu piš relativně k `/fhir/R4/`, tedy `metadata`, ne `/fhir/R4/metadata`. Přihlášení vydrží hodinu, pak ho zopakuj v `/mcp`. Pro zjištění počtu použij `_summary=count`, velké výpisy omez přes `_count` a `_elements`.
+
 ## Co server nabízí
 
 | Tool | Co dělá |

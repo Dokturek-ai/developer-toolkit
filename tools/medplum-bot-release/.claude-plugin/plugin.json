@@ -1,6 +1,6 @@
 {
   "name": "medplum-bot-release",
-  "version": "0.2.0",
+  "version": "0.2.1",
   "description": "Interní nástroj pro přípravu a ověření vydání libovolné schválené sady sdílených Medplum Botů z dokturek-medplum: skill, lokální čtecí MCP a operátorský runbook. Nic nezapisuje ani nenasazuje, živé čtení Medplumu je vypnuté. Jen syntetická data.",
   "author": {
     "name": "Doktůrek.ai"

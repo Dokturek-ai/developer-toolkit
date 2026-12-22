@@ -32,7 +32,7 @@ import sys
 import tempfile
 
 SERVER_NAME = "medplum-bot-release"
-SERVER_VERSION = "0.2.0"
+SERVER_VERSION = "0.2.1"
 SCHEMA_VERSION = "0.2"
 PROTOCOL_VERSIONS = ("2025-06-18", "2025-03-26", "2024-11-05")
 
