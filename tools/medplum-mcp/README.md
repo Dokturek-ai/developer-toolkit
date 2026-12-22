@@ -137,11 +137,11 @@ Smoke test FHIR data jen čte. Jedinou záměrnou výjimkou z pravidla „jen `G
 | Po hodině je potřeba nové přihlášení | Známé omezení Medplumu, viz níže | Přihlas se znovu (`/mcp`, restart Claude Desktopu, `codex mcp login`) |
 | Most v Claude Desktopu nebo `smoke_test.py --e2e` padá s `Invalid client` | V `~/.mcp-auth/` zůstal refresh token ze starší konfigurace, která žádala `offline_access` (současná šablona ho nežádá) | Přesuň `~/.mcp-auth/mcp-remote-v1/13e0418b9b881fb80d3e1bb146eebf29_tokens.json` do koše a restartuj Desktop |
 | Instalační skript skončí s „Claude Desktop běží“ | Desktop by změnu přepsal | Ukonči Desktop (Cmd+Q) a spusť skript znovu |
-| Hook zamítl `fhir-request` s hláškou „může opustit /fhir/R4/“ | `path` je absolutní URL nebo obsahuje `..` či kódovaný znak; nasazený Medplum 5.2.15 takovou cestu sám neodmítne, oprava je až v 5.2.18 (viz RISK.md) | Použij cestu relativní k `/fhir/R4/` |
+| Hook zamítl `fhir-request` s hláškou „může opustit /fhir/R4/“ | `path` je absolutní URL nebo obsahuje `..` či kódovaný znak; Medplum takovou cestu sám odmítá až od 5.2.18 a na testovacím serveru to není ověřené (viz RISK.md) | Použij cestu relativní k `/fhir/R4/` |
 
 ## Známé omezení
 
-U výchozích OAuth klientů z `MEDPLUM_DEFAULT_OAUTH_CLIENTS` se na Medplumu 5.2.15 bez opravy podařilo lokálně reprodukovat chybu obnovy tokenu `Invalid client`. Oprava je v `dokturek-medplum`. Její nasazení a obnova relace v připojené aplikaci zatím zůstávají neověřené. [Oprava a ověření](https://github.com/Dokturek-ai/dokturek-medplum/pull/40). Upstream je chyba opravená ve vydaném Medplumu 5.2.20 ([medplum/medplum#11770](https://github.com/medplum/medplum/pull/11770)); testovací server běží na 5.2.15, takže omezení platí do jeho upgradu.
+U výchozích OAuth klientů z `MEDPLUM_DEFAULT_OAUTH_CLIENTS` se na Medplumu 5.2.15 bez opravy podařilo lokálně reprodukovat chybu obnovy tokenu `Invalid client`. Oprava je v `dokturek-medplum`. Její nasazení a obnova relace v připojené aplikaci zatím zůstávají neověřené. [Oprava a ověření](https://github.com/Dokturek-ai/dokturek-medplum/pull/40). Upstream je chyba opravená ve vydaném Medplumu 5.2.20 ([medplum/medplum#11770](https://github.com/medplum/medplum/pull/11770)); testovací server hlásil 13. 12. 2026 verzi 5.2.18, takže omezení platí do upgradu na 5.2.20 nebo novější.
 
 Konfigurace v tomto nástroji (Claude Code plugin i ruční, most pro Claude Desktop, Codex) žádají scope `openid profile` bez `offline_access`. Po vypršení access tokenu se přihlas znovu. Pokud most `mcp-remote` použije starý refresh token z dřívější konfigurace a vrátí `Invalid client`, postupuj podle tabulky výše. Diagnostický skript [`mcp-smoke`](../mcp-smoke/README.md) naopak `offline_access` žádá a refresh token ukládá do macOS Keychainu nebo libsecret, ne do `~/.mcp-auth/`.
 
@@ -159,7 +159,7 @@ Smazání tokenu na disku nezneplatní relaci na serveru. Při podezření na ú
 | | |
 |---|---|
 | Endpoint | `https://medplum.test.dokturek.ai/mcp/stream` (Streamable HTTP) |
-| Medplum | `5.2.15-4d86215`, verze hlášená testovacím serverem 19. 11. 2026 |
+| Medplum | `5.2.18-98c2d22`, verze hlášená testovacím serverem 13. 12. 2026 (podle [runbooku `dokturek-medplum`](https://github.com/Dokturek-ai/dokturek-medplum/blob/main/deploy/coolify/README.md)) |
 | OAuth | authorization code + PKCE (S256), veřejní klienti bez secretu |
 | Scope | `openid profile` |
 | Platnost access tokenu | 1 hodina; konfigurace toolkitu nežádá `offline_access` a refresh token nepoužívá (viz Známé omezení) |

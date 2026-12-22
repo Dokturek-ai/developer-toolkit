@@ -16,6 +16,8 @@ Kontroluje:
   - testy (adresáře tests/) obsahují záměrně nepřátelské URL, proto pro ně platí jen
     kontrola hostitelů *.dokturek.ai,
 - připnuté verze balíčků spouštěných přes npx (žádné @latest, žádná verze bez čísla),
+- odkazy do dokturek-docs podle staré číslované struktury (existenci nových cest neověří,
+  repo dokturek-docs je privátní),
 - vzory secrets a osobních vazeb na účty.
 
 Kontroly zachytí nejčastější chyby, nejsou úplnou ochranou.
@@ -79,6 +81,9 @@ MCP_REMOTE_PATTERN = re.compile(r"mcp-remote(?![-\w])(@[^\s\"'`,\]\)]*)?")
 SEMVER_SUFFIX = re.compile(r"^@\d+\.\d+\.\d+$")
 PINNED_PACKAGE = re.compile(r"^(@[a-z0-9-._~]+/)?[a-z0-9-._~]+@\d+\.\d+\.\d+$")
 TEXT_SUFFIXES = CODE_SUFFIXES | DOC_SUFFIXES
+
+# dokturek-docs má od prosince 2026 strukturu wiki/, rozhodnuti/, zdroje/. Číslované cesty v kořeni zanikly.
+OLD_DOCS_LINK = re.compile(r"dokturek-docs/(?:blob|tree)/main/\d{2}-[^\s)\"'`]*")
 
 errors = []
 
@@ -211,6 +216,11 @@ def url_problems(text, kind):
     return problems
 
 
+def docs_link_problems(text):
+    """Odkazy na zaniklé číslované cesty v kořeni dokturek-docs."""
+    return ["stará cesta '{}'".format(match.group(0)) for match in OLD_DOCS_LINK.finditer(text)]
+
+
 def file_kind(path):
     rel_parts = path.relative_to(ROOT).parts
     if "tests" in rel_parts[:-1]:
@@ -226,6 +236,8 @@ def check_hosts_and_versions():
             continue
         text = path.read_text(encoding="utf-8", errors="replace")
         problems = dokturek_host_problems(text) + url_problems(text, file_kind(path))
+        if file_kind(path) != "test":
+            problems += docs_link_problems(text)
         for message in sorted(set(problems)):
             error(path, message)
         for match in MCP_REMOTE_PATTERN.finditer(text):

@@ -4,7 +4,7 @@
 
 > Původní síťové sondy v tomto návodu jsou z 29. 10. 2026. Dne 19. 11. 2026 vrátil připojený testovací konektor v aplikaci FHIR metadata s verzí `5.2.15-4d86215`, počet číselníků přes `fhir-request` a zástupný dokument přes `search`. Samostatný skript i obnova relace v aplikaci čekají na ověření s reálnými přístupy (§6).
 > **Značky:** [Z] zjištěno (kód, odpověď serveru, test), [N] neověřeno, [P] návrh.
-> **Zdroje:** Medplum `v5.2.1` (`e0db1fc`, build hlášený `/healthcheck` k 29. 10. 2026; od 9. 11. 2026 server hlásí `5.2.15-4d86215`), `@modelcontextprotocol/sdk` 1.30.1 (verze pinovaná v Medplum serveru 5.2.1; Medplum 5.2.15 i 5.2.20 pinují 1.32.2), `Dokturek-ai/dokturek-medplum` `18b53e7` (`integrations/openai/`), Claude Code 2.1.312.
+> **Zdroje:** Medplum `v5.2.1` (`e0db1fc`, build hlášený `/healthcheck` k 29. 10. 2026; od 9. 11. 2026 server hlásil `5.2.15-4d86215`, 13. 12. 2026 `5.2.18-98c2d22`), `@modelcontextprotocol/sdk` 1.30.1 (verze pinovaná v Medplum serveru 5.2.1; Medplum 5.2.15 i 5.2.20 pinují 1.32.2), `Dokturek-ai/dokturek-medplum` `18b53e7` (`integrations/openai/`), Claude Code 2.1.312.
 
 ## 1. Servery
 

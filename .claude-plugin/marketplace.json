@@ -11,7 +11,7 @@
     {
       "name": "medplum-mcp",
       "description": "MCP přístup k Medplum FHIR API v prostředí dev-pre-production přes osobní OAuth přihlášení. Jen pro syntetická data. Čtení i zápis; každý zápis, citlivé čtení a neznámý nástroj vyžaduje potvrzení.",
-      "version": "0.2.3",
+      "version": "0.2.4",
       "author": {
         "name": "Doktůrek.ai"
       },
