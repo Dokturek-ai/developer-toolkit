@@ -29,6 +29,17 @@ Předpoklad: máš účet v Medplumu prostředí dev-pre-production a přečetl 
 
 V `/mcp` vyber `plugin:medplum-mcp:medplum-dev` a přihlas se svým Medplum účtem. Claude Desktop a Codex mají vlastní postup v [README nástroje](tools/medplum-mcp/README.md#nastavení).
 
+## Aktualizace
+
+Nová verze vychází sloučením do `main`. Nástroje tady sahají na data, proto je aktualizuj ručně: nejdřív si přečti změny v `README.md` a `RISK.md` nástroje, pak v terminálu spusť:
+
+```bash
+claude plugin update medplum-mcp@dokturek-dev-toolkit
+claude plugin list
+```
+
+Změna se načte v nové relaci. Auto-update je u marketplace mimo Anthropic ve výchozím stavu vypnutý. Když ho v `/plugin` → **Marketplaces** zapneš, dostaneš nové verze bez předchozího přečtení změn.
+
 ## Pravidla
 
 Celé znění je v [docs/safe-usage.md](docs/safe-usage.md). Zkráceně:

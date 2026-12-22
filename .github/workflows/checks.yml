@@ -33,6 +33,31 @@ jobs:
       - name: Syntaxe shell skriptů
         run: for f in $(git ls-files '*.sh'); do sh -n "$f"; done
 
+  version-bump:
+    name: Změněný plugin má novou verzi
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 2
+          persist-credentials: false
+      # Claude Code pozná aktualizaci jen podle verze v plugin.json. HEAD^1 je u pull requestu cílová větev,
+      # po sloučení předchozí main.
+      - name: Porovnat verze změněných pluginů
+        run: |
+          failed=0
+          for p in $(jq -r '.plugins[].source | strings | ltrimstr("./")' .claude-plugin/marketplace.json); do
+            git diff --quiet HEAD^1 HEAD -- "$p" && continue
+            manifest="$p/.claude-plugin/plugin.json"
+            old=$(git show "HEAD^1:$manifest" 2>/dev/null | jq -r .version)
+            if [ "$old" = "$(jq -r .version "$manifest")" ]; then
+              echo "::error file=$manifest::$p se změnil, ale verze zůstala $old. Kolegům se změna nedoručí."
+              failed=1
+            fi
+          done
+          exit $failed
+
   plugin-validate:
     name: claude plugin validate --strict
     runs-on: ubuntu-latest
