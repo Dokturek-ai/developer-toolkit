@@ -6,6 +6,28 @@
 > **Značky:** [Z] zjištěno (kód, odpověď serveru, test), [N] neověřeno, [P] návrh.
 > **Zdroje:** Medplum `v5.2.1` (`e0db1fc`, build hlášený `/healthcheck` k 29. 10. 2026; od 9. 11. 2026 server hlásil `5.2.15-4d86215`, 13. 12. 2026 `5.2.18-98c2d22`), `@modelcontextprotocol/sdk` 1.30.1 (verze pinovaná v Medplum serveru 5.2.1; Medplum 5.2.15 i 5.2.20 pinují 1.32.2), `Dokturek-ai/dokturek-medplum` `18b53e7` (`integrations/openai/`), Claude Code 2.1.312.
 
+## Jak nástroj správně použít
+
+> [!IMPORTANT]
+> Skript jen čte, ale používá skutečné tokeny. Coolify spravuje i produkci: použij token, který smí jen číst. Běh s reálnými přístupy zatím není ověřený.
+
+| Otázka | Odpověď |
+| --- | --- |
+| **Kdy ho použít?** | Agent se nepřipojí ke Coolify nebo Medplumu a ty potřebuješ zjistit, zda je chyba v přihlášení, síti, protokolu, nebo v nástroji. |
+| **Kdy ne?** | Chceš číst FHIR data nebo připojit agenta k Medplumu: použij [`medplum-mcp`](../medplum-mcp/README.md). |
+| **Co připravit?** | Python 3.9+, pro Coolify proměnnou `COOLIFY_API_TOKEN`, pro Medplum účet a prohlížeč. Token nepiš do příkazu ani do chatu. |
+| **Co dostaneš?** | Výpis kroků s `OK` nebo `FAIL` a návratový kód: 2 přihlášení, 3 síť nebo odpověď, 4 protokol, 5 nástroj. |
+| **Co zkontrolovat?** | První krok s `FAIL`. Další postup podle tříd chyb je v [§5](#5-ověřovací-skript-mcp-smokepy). |
+
+Spusť v terminálu z kořene repozitáře `developer-toolkit` jen příkaz pro server, který řešíš:
+
+```text
+python3 tools/mcp-smoke/mcp-smoke.py coolify
+python3 tools/mcp-smoke/mcp-smoke.py medplum
+```
+
+Zbytek dokumentu je podrobný diagnostický záznam: §1 až §4 popisují servery a známé chyby, §5 skript a §6 otevřená ověření.
+
 ## 1. Servery
 
 | Server | URL | Transport | Autentizace |

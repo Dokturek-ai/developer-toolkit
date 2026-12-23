@@ -6,6 +6,29 @@ Od v0.2 server nezná žádný konkrétní Bot. Sadu Botů, jejich otisky a zapo
 
 Než začneš, přečti [RISK.md](RISK.md).
 
+## Jak nástroj správně použít
+
+> [!IMPORTANT]
+> Nástroj nic nenasazuje. Výsledek `not_proven` znamená, že důkaz chybí, ne že je vše v pořádku. Vydání provádí člověk podle [runbooku](skills/medplum-bot-release/RUNBOOK.md).
+
+| Otázka | Odpověď |
+| --- | --- |
+| **Kdy ho použít?** | Připravuješ nebo ověřuješ vydání sady Botů, kterou schválil repozitář `dokturek-medplum`. |
+| **Kdy ne?** | Píšeš nebo ladíš Bota: použij `medplum-engineering` z marketplace `dokturek-team`. Neschváleného Bota nástroj neposoudí. |
+| **Co připravit?** | Konfigurační soubor, čistý checkout `dokturek-medplum` na připnutém commitu, původní ZIP a `run_id`, který vybral člověk. |
+| **Co dostaneš?** | Stav vrstev vydání (`pass`, `fail`, `not_proven`, `not_applicable`) s kódem důvodu a podklad pro operátora. |
+| **Co zkontrolovat?** | Že `run_id` a commit odpovídají schválení a že každý stav `fail` nebo `not_proven` má dalšího vlastníka. |
+
+Zkopíruj a doplň údaje v lomených závorkách:
+
+```text
+/medplum-bot-release:medplum-bot-release
+Připrav vydání pro run_id <číslo běhu>, profil <local-synthetic / shared-test>.
+Nejdřív ověř schválení a plán. Nic nenasazuj a vypiš, co není doložené.
+```
+
+Neznáš `run_id`? Nech si přes `release_list` vypsat schválené běhy a vyber ho sám. Pak následuje `release_get`, `release_plan` a po zásahu operátora `release_verify`.
+
 ## Co nástroj nabízí
 
 | Část | Co dělá |
