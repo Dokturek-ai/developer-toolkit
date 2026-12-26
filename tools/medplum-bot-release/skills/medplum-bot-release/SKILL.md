@@ -61,7 +61,7 @@ a otevřené body. Bez tokenů, URL s podpisem, identifikátorů pacientů a ces
 
 | Kód | Význam |
 |---|---|
-| `CONFIG_MISSING`, `CONFIG_INVALID` | Chybí nebo je neplatná lokální konfigurace serveru. |
+| `CONFIG_MISSING`, `CONFIG_INVALID` | Chybí nebo je neplatná lokální konfigurace serveru. Server ji čte z `~/.config/dokturek/medplum-bot-release.json`, nebo z cesty v proměnné `MEDPLUM_BOT_RELEASE_CONFIG`. Pošli uživatele na oddíl Nastavení v README nástroje, konfiguraci sám nevytvářej ani nehádej její hodnoty. |
 | `CHECKOUT_UNVERIFIED` | Checkout dokturek-medplum nemá očekávaný remote, připnutý commit nebo čistý strom. |
 | `REGISTRY_READ` | `release_list` přečetl registr na připnutém commitu. |
 | `RUN_UNAPPROVED` | Běh není právě jednou schválený pro sdílený test, nebo záznam nemá úplný tvar (každý Bot se svou politikou). |
