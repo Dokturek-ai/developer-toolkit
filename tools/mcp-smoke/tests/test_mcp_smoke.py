@@ -258,6 +258,27 @@ class McpResponseTest(unittest.TestCase):
                 {"result": {"tools": [{"name": name, "inputSchema": {"type": "object"}}
                                       for name in ("get_current_team", "get_infrastructure_overview")]}}]
 
+    def test_scoped_overview_without_team_passes(self):
+        handshake = self.valid_handshake()
+        handshake[1]["result"]["tools"].pop(0)
+        code, output = self.run_responses(handshake + [{"result": {"content": []}}])
+        self.assertEqual(code, 0)
+        self.assertIn("[SKIP] get_current_team", output)
+        self.assertIn("[OK] tools/call get_infrastructure_overview", output)
+
+    def test_missing_overview_still_fails(self):
+        handshake = self.valid_handshake()
+        handshake[1]["result"]["tools"] = []
+        code, output = self.run_responses(handshake)
+        self.assertEqual(code, 5)
+        self.assertIn("[FAIL] get_infrastructure_overview", output)
+
+    def test_advertised_team_failure_still_fails(self):
+        code, output = self.run_responses(self.valid_handshake() + [
+            {"result": {"content": [], "isError": True}}, {"result": {"content": []}}])
+        self.assertEqual(code, 5)
+        self.assertIn("[FAIL] tools/call get_current_team", output)
+
     def test_invalid_rpc_envelopes_fail_cli_as_transport(self):
         payloads = [{}, {"error": None}, {"error": []}, {"error": {}},
                     {"error": {"code": True, "message": "synthetic"}},
@@ -370,11 +391,54 @@ class McpResponseTest(unittest.TestCase):
 
 
 class CoolifyTokenTest(unittest.TestCase):
+    def load_config(self, config, env=None):
+        with patch.dict(smoke.os.environ, env or {}, clear=True), \
+                patch.object(smoke.os.path, "exists", return_value=True), \
+                patch("builtins.open", mock_open(read_data=config)):
+            return smoke.coolify_token("synthetic.toml")[0]
+
+    def config(self, alias, value):
+        return (f'[mcp_servers.{alias}]\nurl = "{smoke.COOLIFY_URL}"\n'
+                f'[mcp_servers.{alias}.http_headers]\nAuthorization = "Bearer {value}"\n')
+
+    def test_current_alias_and_legacy_alias(self):
+        for alias in ("coolify", "coolify-selfhosted"):
+            self.assertEqual(self.load_config(self.config(alias, "synthetic")), "synthetic")
+
+    def test_environment_precedes_config(self):
+        self.assertEqual(self.load_config(self.config("coolify", "synthetic-static"),
+                                          {"COOLIFY_API_TOKEN": "synthetic-env"}), "synthetic-env")
+
+    def test_current_alias_precedes_legacy_in_either_order(self):
+        old = self.config("coolify-selfhosted", "synthetic-old")
+        new = self.config("coolify", "synthetic-new")
+        for config in (old + new, new + old):
+            self.assertEqual(self.load_config(config), "synthetic-new")
+
+    def test_reject_other_endpoint_and_disabled_or_ambiguous_config(self):
+        new = self.config("coolify", "synthetic")
+        old = self.config("coolify-selfhosted", "synthetic-old")
+        for config in (new.replace(smoke.COOLIFY_URL, "https://example.invalid/mcp"),
+                       new.replace('url =', 'enabled = false\nurl ='),
+                       new.replace('url =', 'bearer_token_env_var = "MISSING"\nurl ='),
+                       new.replace("synthetic", "${COOLIFY_API_TOKEN}")):
+            with self.subTest(config=config):
+                with self.assertRaises(smoke.SmokeError) as error:
+                    self.load_config(config + old)
+                self.assertEqual(error.exception.kind, "AUTH")
+
+    def test_trailing_comment_is_ignored_but_hash_in_quotes_is_kept(self):
+        config = self.config("coolify", "synthetic#1").replace("url =", "enabled = true\nurl =")
+        self.assertEqual(self.load_config(config.replace("\n", " # it's \"on\"\n")), "synthetic#1")
+        with self.assertRaises(smoke.SmokeError):
+            self.load_config(config.replace("true", "false # true"))
+
     def test_both_toml_string_quotes_load_token(self):
         for quote in ('"', "'"):
             with self.subTest(quote=quote):
-                config = ('[mcp_servers.coolify-selfhosted.http_headers]\n'
-                          'Authorization = {0}Bearer synthetic-coolify{0}\n').format(quote)
+                config = ('[mcp_servers.coolify-selfhosted]\nurl = "{1}"\n'
+                          '[mcp_servers.coolify-selfhosted.http_headers]\n'
+                          'Authorization = {0}Bearer synthetic-coolify{0}\n').format(quote, smoke.COOLIFY_URL)
                 with patch.dict(smoke.os.environ, {}, clear=True), \
                         patch.object(smoke.os.path, "exists", return_value=True), \
                         patch("builtins.open", mock_open(read_data=config)):

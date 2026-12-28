@@ -71,6 +71,18 @@ claude mcp add-json --scope user coolify-selfhosted '{"type":"http","url":"https
 
 Pro připojení k Medplumu z Claude Code, Claude Desktop, Codexu nebo ChatGPT použij [návod k medplum-mcp](../medplum-mcp/README.md#nastavení).
 
+### Coolify v Codexu
+
+V [nastavení Coolify](https://coolify.io/docs/mcp/setup) ověř přístup instance a týmu. Pro diagnostiku použij token s oprávněním `read` jen pro potřebné prostředky. V [konfiguraci Codexu](https://developers.openai.com/codex/mcp/) nastav jeden zdroj autorizace. Příklad předpokládá, že proces Codexu dostane proměnnou `COOLIFY_API_TOKEN` už při startu.
+
+```toml
+[mcp_servers.coolify]
+url = "https://coolify.infra.dokturek.ai/mcp"
+bearer_token_env_var = "COOLIFY_API_TOKEN"
+```
+
+Nekombinuj `bearer_token_env_var` se statickou hlavičkou `Authorization`. Chybějící proměnná může zastavit klienta ještě před připojením. Před odstraněním starší hlavičky ověř, zda ji nečte i jiný klient. Po změně restartuj klienta a přímo v něm zavolej `get_infrastructure_overview`. Zkontroluj, zda vidíš očekávané prostředky. Úspěch testu v terminálu sám o sobě nedokládá připojení v aplikaci.
+
 ## 4. Nálezy k chybě `-32603 Internal error`
 
 ### N1. Cesta `/fhir/R4/metadata` se zdvojí [Z]
@@ -103,8 +115,10 @@ Skript potřebuje jen standardní knihovnu Pythonu 3.9+ (systémový `python3` n
 
 | Cíl | Postup |
 |---|---|
-| `coolify` | Token vezme z `$COOLIFY_API_TOKEN`, jinak ze sekce `[mcp_servers.coolify-selfhosted.http_headers]` v `~/.codex/config.toml`. Pak `initialize` → `notifications/initialized` → `tools/list` → `get_current_team` a `get_infrastructure_overview`. |
+| `coolify` | Po `initialize`, `notifications/initialized` a `tools/list` zavolá `get_current_team`, pokud ho server nabízí. Vždy vyžaduje `get_infrastructure_overview`. |
 | `medplum` | Discovery (kontrola `S256` a toho, že `token_endpoint` i `authorization_endpoint` míří přes `https` přesně na `medplum.test.dokturek.ai`) → přihlášení v prohlížeči (Authorization Code + PKCE S256, scope `openid profile offline_access`, `state`, kontrola `iss`) → výměna kódu → refresh token do macOS Keychainu (`security -i`, hodnota nejde přes argv), na Linuxu do libsecret → handshake → `fhir-request GET metadata`. Pro srovnání s N1 zavolá i `GET /fhir/R4/metadata`, to jen jako varování. |
+
+Pro Coolify má přednost `COOLIFY_API_TOKEN` v prostředí testu. Bez ní test kvůli kompatibilitě podporuje statickou hlavičku v souboru `config.toml` Codexu. Nejprve hledá server `coolify`, jen při jeho absenci zkusí starší `coolify-selfhosted`. V tabulce serveru musí být na vlastním řádku přesná `url` z §1. V samostatné tabulce `http_headers` očekává položku `Authorization` ve formátu Bearer. Jde o omezenou podporu jednoduchých jednořádkových zápisů. U vypnutého serveru, jiné adresy nebo odkazu na proměnnou skončí `AUTH` a nepoužije přístup jiného klienta. Při konfiguraci přes prostředí předej testu přímo `COOLIFY_API_TOKEN`.
 
 Rozlišení chyb (návratový kód):
 
@@ -113,7 +127,7 @@ Rozlišení chyb (návratový kód):
 | `AUTH` | 2 | HTTP 401/403 (s `WWW-Authenticate`), chyba token endpointu, OAuth endpoint z discovery mimo `https://medplum.test.dokturek.ai`, nesoulad `state` nebo `iss`, chybějící token |
 | `TRANSPORT` | 3 | DNS, TLS, spojení, timeout; HTTP mimo 200/202 (404, 406, 5xx); neplatná JSON-RPC obálka nebo struktura používaných polí výsledku; chybějící odpověď v SSE |
 | `PROTOCOL` | 4 | JSON-RPC objekt `error` (například `-32603`, `-32602`) |
-| `TOOL` | 5 | `result.isError: true`, nástroj chybí v `tools/list` nebo povinné FHIR metadata nejsou JSON objekt typu `CapabilityStatement` |
+| `TOOL` | 5 | `result.isError: true`, povinný nástroj chybí v `tools/list` nebo povinné FHIR metadata nejsou JSON objekt typu `CapabilityStatement` |
 
 Na rozdíl od konfigurací v `medplum-mcp` (Claude Code, most pro Claude Desktop i Codex žádají jen `openid profile`) skript žádá scope `offline_access`, aby `--check-refresh` mohl ověřit obnovu tokenu. Vydaný refresh token uloží do macOS Keychainu nebo libsecret, nikdy ne do `~/.mcp-auth/`. S `--no-store` ho nečte ani neuloží. Skript používá stejného OAuth klienta `dokturek-claude-code-dev` jako Claude Code a most pro Claude Desktop v `medplum-mcp`. Zablokování nebo změna tohoto klienta na serveru proto zasáhne obojí.
 
@@ -147,7 +161,7 @@ python3 tools/mcp-smoke/mcp-smoke.py medplum --check-refresh
 
 Očekávaný výsledek:
 
-- Coolify: všechny kroky `OK`.
+- Coolify vyžaduje úspěšné `get_infrastructure_overview`. U tokenů omezených na vybrané prostředky může server vynechat `get_current_team`. V tom případě čekej `SKIP`. Pokud server nástroj nabízí a volání selže, test hlásí chybu.
 - Medplum: `fhir-request GET metadata` vrátí `CapabilityStatement`. Výsledek `--check-refresh` vyhodnoť zvlášť. `FAIL AUTH … Invalid client` znamená, že server obnovu odmítl, a skript skončí kódem 2.
 - Pokud se vrátí `PROTOCOL -32603`, zaznamenej čas a dostupné ID požadavku a porovnej je s logy serveru a konektoru.
 

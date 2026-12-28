@@ -243,20 +243,45 @@ def coolify_token(codex_config):
     token = os.environ.get("COOLIFY_API_TOKEN")
     if token:
         return token, "$COOLIFY_API_TOKEN"
-    if os.path.exists(codex_config):
+
+    # Python 3.9 has no tomllib. Support only the documented single-line
+    # Codex tables. Never read arbitrary environment names from the file.
+    sections = {}
+    section = None
+    try:
         with open(codex_config, encoding="utf-8") as f:
-            section = None
             for raw in f:
                 line = raw.strip()
-                m = re.match(r"^\[([^\]]+)\]$", line)
-                if m:
-                    section = m.group(1).strip()
-                    continue
-                if section == "mcp_servers.coolify-selfhosted.http_headers":
-                    m = re.match(r'''^"?Authorization"?\s*=\s*(["'])Bearer\s+([^"']+)\1''', line)
-                    if m:
-                        return m.group(2), codex_config
-    raise SmokeError("AUTH", "no Coolify token: set COOLIFY_API_TOKEN or provide %s" % codex_config)
+                if line.startswith("["):
+                    match = re.fullmatch(r"\[mcp_servers\.(coolify(?:-selfhosted)?)(\.http_headers)?\]\s*(?:#.*)?", line)
+                    section = None
+                    if match:
+                        section = sections.setdefault(match.group(1), {})
+                        headers = bool(match.group(2))
+                elif section is not None:
+                    key, sep, value = line.partition("=")
+                    key = key.strip().strip("\"'")
+                    if sep and key in (("Authorization",) if headers else ("url", "enabled", "bearer_token_env_var")):
+                        # Drop a trailing comment, but keep "#" inside quotes.
+                        section[key] = re.match(r"""\s*("[^"]*"|'[^']*'|[^#]*?)\s*(?:#.*)?$""", value).group(1)
+    except (OSError, UnicodeError):
+        raise SmokeError("AUTH", "cannot read Codex configuration; set COOLIFY_API_TOKEN") from None
+
+    for alias in ("coolify", "coolify-selfhosted"):
+        if alias not in sections:
+            continue
+        config = sections[alias]
+        if "bearer_token_env_var" in config:
+            raise SmokeError("AUTH", "check Codex bearer_token_env_var and set COOLIFY_API_TOKEN")
+        if config.get("enabled", "true") != "true":
+            raise SmokeError("AUTH", "Coolify MCP is not enabled in the selected configuration")
+        if config.get("url") not in ('"%s"' % COOLIFY_URL, "'%s'" % COOLIFY_URL):
+            raise SmokeError("AUTH", "missing or unexpected Coolify MCP URL in Codex configuration")
+        match = re.fullmatch(r"""(["'])Bearer\s+([^\s"'$\\]+)\1""", config.get("Authorization", ""))
+        if match:
+            return match.group(2), codex_config
+        break
+    raise SmokeError("AUTH", "no usable Coolify header; set COOLIFY_API_TOKEN")
 
 
 def run_coolify(args):
@@ -267,6 +292,9 @@ def run_coolify(args):
     failures = []
     for tool in ("get_current_team", "get_infrastructure_overview"):
         if tool not in names:
+            if tool == "get_current_team":
+                log("SKIP", tool, "not advertised; normal for a resource-scoped token")
+                continue
             failures.append(SmokeError("TOOL", "%s missing in tools/list" % tool))
             log("FAIL", tool, "missing in tools/list")
             continue
