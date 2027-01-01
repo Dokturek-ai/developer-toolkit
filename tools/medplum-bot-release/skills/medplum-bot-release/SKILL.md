@@ -48,7 +48,8 @@ Vypiš je vždy, když jde o sdílený test. Bez nich je doporučení `HOLD` př
 - který čtecí účet a jaká klasifikace prostředí jsou potvrzené,
 - konkrétní schválený návratový build, jeho původní ZIP a důkaz kompatibility politik,
 - ověření návratu spouštěčů po reálném okně a přejímka běžného lékaře,
-- zvláštní souhlas pro jakýkoli test proti ČSSZ nebo SÚKL.
+- zvláštní souhlas pro jakýkoli test proti ČSSZ nebo SÚKL,
+- ruční kontroly operátora před každým zápisem a po něm podle RUNBOOK.md, kroky 0, 4 a 5 (rizika D-03a až D-03d v RISK.md).
 
 ## Předávací záznam
 
