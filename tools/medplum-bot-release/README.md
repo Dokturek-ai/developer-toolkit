@@ -58,7 +58,7 @@ Vzorem je `dekurz-storno` (dokturek-medplum PR #135): jeden Bot jen s `$execute`
 
 - Python 3.9+ (systémový `python3` na macOS stačí), jen standardní knihovna.
 - `git` a checkout `dokturek-medplum` s remote `github.com/Dokturek-ai/dokturek-medplum`, na commitu z konfigurace, s čistým stromem a `pnpm install --frozen-lockfile` (Node `^22.18.0 || >=24.2.0`, pnpm 10.28.2 podle `package.json` toho repa).
-- Pro výměnu na sdíleném testu musí připnutý commit obsahovat `f06e175a165c3202434ca3ac746d1b26f5ed6248` (dokturek-medplum PR #170, kontrola souborů vydání). Ověření je v runbooku, krok 0. Nástroj to nehlídá a aktualizace pluginu checkout neposune; se starším commitem zůstává výměna v `HOLD`.
+- Pro výměnu na sdíleném testu musí připnutý commit obsahovat kontrolu souborů vydání z dokturek-medplum PR #170 (`f06e175a165c3202434ca3ac746d1b26f5ed6248`). Ověření je v runbooku, krok 0. Nástroj to nehlídá a aktualizace pluginu checkout neposune; se starším commitem zůstává výměna v `HOLD`.
 - Pro stažení ZIPu: `gh` přihlášený tvým účtem s právem číst Actions v `dokturek-medplum`. Stahuje operátor, ne MCP.
 - Žádný Medplum účet. MCP ho nepotřebuje a nepřijme.
 

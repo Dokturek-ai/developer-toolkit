@@ -20,8 +20,12 @@ Agent smí doporučit jen `PLAN`, `READY_FOR_OPERATOR` nebo `HOLD`.
 - Připnutý commit musí obsahovat kontrolu souborů vydání (dokturek-medplum PR #170, spec 020). Ověř to v checkoutu:
 
   ```bash
-  git merge-base --is-ancestor f06e175a165c3202434ca3ac746d1b26f5ed6248 HEAD && echo "kontrola souborů je v checkoutu"
+  git grep -q "bot-release-files-differ" HEAD -- seed/deploy-shared-bot.ts seed/eneschopenka/release-files.ts \
+    && echo "kontrola souborů je v checkoutu"
   ```
+
+  Příkaz hledá kód kontroly přímo v připnutém commitu, takže funguje i v mělkém klonu, kde historie s
+  `f06e175a165c3202434ca3ac746d1b26f5ed6248` chybí.
 
   Když příkaz nic nevypíše, CLI politiku a spouštěče bere z cest bez porovnání a výměna na sdíleném testu zůstává
   v `HOLD` (D-03). Nástroj MCP tuhle podmínku nehlídá: ověřuje jen remote, shodu commitu s konfigurací a čistý strom.

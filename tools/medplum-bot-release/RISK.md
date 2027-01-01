@@ -62,7 +62,7 @@ Od dokturek-medplum PR #170 (`f06e175a`, [spec 020](https://github.com/Dokturek-
 
 Důkaz z 1. 1. 2027 na `main` `b181442a` repozitáře dokturek-medplum, lokálně a bez sítě ([spec 020, „Ověření během 1. 1. 2027“](https://github.com/Dokturek-ai/dokturek-medplum/pull/228)): 97 z 97 testů prošlo a asi 30 pokusů podstrčit jinou politiku nebo spouštěč skončilo odmítnutím před přihlášením. Proti serveru se nic neověřovalo.
 
-Uzavření platí jen pro checkout, jehož připnutý commit obsahuje `f06e175a165c3202434ca3ac746d1b26f5ed6248`. Nástroj to nevynucuje: `verify_checkout` kontroluje remote, shodu `HEAD` s `medplum_tool_commit` a čistý strom. Se starším připnutým commitem CLI soubory neporovnává a platí původní D-03 i s `HOLD`; ověření je v runbooku, krok 0.
+Uzavření platí jen pro checkout, jehož připnutý commit obsahuje kontrolu z dokturek-medplum PR #170 (`f06e175a165c3202434ca3ac746d1b26f5ed6248`). Nástroj to nevynucuje: `verify_checkout` kontroluje remote, shodu `HEAD` s `medplum_tool_commit` a čistý strom. Se starším připnutým commitem CLI soubory neporovnává a platí původní D-03 i s `HOLD`; ověření je v runbooku, krok 0.
 
 Rozhodnutí vlastníka (Petr, 1. 1. 2027): „Ano pro test, čtyři zbylé díry sepsat jako nové riziko“. D-03 je tím uzavřená pro výměnu na sdíleném testu `https://medplum.test.dokturek.ai`. Pro produkci rozhodnuto není: schválení pro ni neexistuje a runbook ji nepokrývá.
 
