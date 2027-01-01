@@ -48,6 +48,7 @@ Riziko: **střední**. Samotný nástroj jen čte lokální soubory a spouští 
 - Kdo může zapisovat do `artifact_dir`, `evidence_dir` nebo do checkoutu, může nástroj oklamat. Složky drž `0700` pod svým účtem. Připnutý commit chrání před nečekanou změnou, ne před vědomě podvrženým lokálním commitem.
 - Záznam readbacku je jen tak pravdivý, jak ho operátor uložil. Je to datovaný doklad, ne živé čtení.
 - Nástroj neověřuje účinné politiky, spouštěče v ordinacích, stav fronty ani přejímku lékaře.
+- Že připnutý checkout obsahuje kontrolu souborů vydání (dokturek-medplum PR #170). Ověřuje to operátor podle runbooku, krok 0.
 - D-03a až D-03d níže: kontrola souborů vydání je nezachytí, do opravy je hlídá operátor ručně.
 - Anotace `readOnlyHint` jsou pro klienta informativní; chování vynucuje server.
 - Od v0.2 nástroj nezná úplnost sady Botů. Že schválení obsahuje všechny Boty své sady, zaručuje `approve:bot-release` v `dokturek-medplum` a review jeho PR. Nástroj ověří, že ZIP a plán CLI odpovídají schválení přesně, ne že je schválení úplné.
@@ -60,6 +61,8 @@ Původní znění: zápis jednotlivého Bota bere politiku a spouštěče z cest
 Od dokturek-medplum PR #170 (`f06e175a`, [spec 020](https://github.com/Dokturek-ai/dokturek-medplum/blob/main/specs/020-kontrola-vydani-botu/spec.md)) `deploy:shared-bot` před prvním síťovým voláním porovná bajty `--policy`, `--subscription` a `--cron` s otisky jednoho schválení kódu. Při rozdílu, chybějícím nebo přebytečném souboru skončí `bot-release-files-differ`.
 
 Důkaz z 1. 1. 2027 na `main` `b181442a` repozitáře dokturek-medplum, lokálně a bez sítě ([spec 020, „Ověření během 1. 1. 2027“](https://github.com/Dokturek-ai/dokturek-medplum/pull/228)): 97 z 97 testů prošlo a asi 30 pokusů podstrčit jinou politiku nebo spouštěč skončilo odmítnutím před přihlášením. Proti serveru se nic neověřovalo.
+
+Uzavření platí jen pro checkout, jehož připnutý commit obsahuje `f06e175a165c3202434ca3ac746d1b26f5ed6248`. Nástroj to nevynucuje: `verify_checkout` kontroluje remote, shodu `HEAD` s `medplum_tool_commit` a čistý strom. Se starším připnutým commitem CLI soubory neporovnává a platí původní D-03 i s `HOLD`; ověření je v runbooku, krok 0.
 
 Rozhodnutí vlastníka (Petr, 1. 1. 2027): „Ano pro test, čtyři zbylé díry sepsat jako nové riziko“. D-03 je tím uzavřená pro výměnu na sdíleném testu `https://medplum.test.dokturek.ai`. Pro produkci rozhodnuto není: schválení pro ni neexistuje a runbook ji nepokrývá.
 
@@ -86,7 +89,7 @@ Týká se jen eReceptu: jiná sada návrat přes běh brány nemá.
 ## Vlastník a revize
 
 - Vlastník: @petrsovadina (CODEOWNERS toolkitu)
-- Revize dokumentace: 2027-01-01, verze 0.2.3, jen text, bez změny konfigurace a chování nástroje. D-03 uzavřená pro sdílený test kontrolou ze spec 020 v dokturek-medplum (rozhodnutí vlastníka 1. 1. 2027), nová rizika D-03a až D-03d, ruční kontroly operátora v runbooku. Pro produkci rozhodnuto není.
+- Revize dokumentace: 2027-01-01, verze 0.2.3, jen text, bez změny konfigurace a chování nástroje. D-03 uzavřená pro sdílený test kontrolou ze spec 020 v dokturek-medplum (rozhodnutí vlastníka 1. 1. 2027), nová rizika D-03a až D-03d, ruční kontroly operátora v runbooku včetně ověření, že připnutý checkout obsahuje dokturek-medplum PR #170. Pro produkci rozhodnuto není.
 - Předchozí revize dokumentace: 2026-12-27, verze 0.2.2, jen text skillu, bez změny konfigurace a chování. U kódu `CONFIG_MISSING` uvádí umístění konfigurace.
 - Starší revize dokumentace: 2026-12-22, verze 0.2.1, jen text, bez změny konfigurace a chování. README má na začátku oddíl „Jak nástroj správně použít“.
 - Poslední věcná revize: 2026-12-16, verze 0.2.0 (obecná sada Botů místo osmi Botů eNeschopenky, nástroj `release_list`, způsob spuštění z plánu CLI, `NO_TRIGGERS` pro sadu jen s `$execute`; ochrany zápisu beze změny)

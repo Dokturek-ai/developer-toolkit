@@ -17,6 +17,15 @@ Agent smí doporučit jen `PLAN`, `READY_FOR_OPERATOR` nebo `HOLD`.
   Chybí-li některá odpověď, zůstává sdílený zápis v `HOLD`.
 - Checkout `dokturek-medplum` na commitu, který máš v konfiguraci MCP (`medplum_tool_commit`), čistý strom,
   `pnpm install --frozen-lockfile`.
+- Připnutý commit musí obsahovat kontrolu souborů vydání (dokturek-medplum PR #170, spec 020). Ověř to v checkoutu:
+
+  ```bash
+  git merge-base --is-ancestor f06e175a165c3202434ca3ac746d1b26f5ed6248 HEAD && echo "kontrola souborů je v checkoutu"
+  ```
+
+  Když příkaz nic nevypíše, CLI politiku a spouštěče bere z cest bez porovnání a výměna na sdíleném testu zůstává
+  v `HOLD` (D-03). Nástroj MCP tuhle podmínku nehlídá: ověřuje jen remote, shodu commitu s konfigurací a čistý strom.
+  Novější verze pluginu checkout sama neposune.
 - Návratový běh musí být vidět v `release_list`. Návrat eReceptu kódem, který schválil jen běh brány, na sdíleném
   testu nepoužívej: jeho soubory nástroj neporovnává (D-03d).
 - U sady, která volá bránu (eRecept), ověř u vlastníka brány, že brána cíle přijímá kontrakt, který nový Bot posílá.
@@ -80,7 +89,8 @@ Hodnotu tajemství nastav v prostředí příkazu, ne v argumentu. Do záznamů 
 
 Po každé chybě nebo nejasné odpovědi stop. Nespouštěj zápis znovu naslepo: nejdřív krok 5.
 
-**Kontroly před každým zápisem.** `deploy:shared-bot` porovná bajty `--policy`, `--subscription` a `--cron` s jedním
+**Kontroly před každým zápisem.** Platí jen s checkoutem, který prošel ověřením z kroku 0; jinak je výměna na
+sdíleném testu v `HOLD`. S takovým checkoutem `deploy:shared-bot` porovná bajty `--policy`, `--subscription` a `--cron` s jedním
 schválením kódu a při rozdílu skončí `bot-release-files-differ` (dokturek-medplum spec 020). Tím je D-03 pro sdílený
 test uzavřená (RISK.md). Čtyři věci nástroj nehlídá, ověř je sám:
 
