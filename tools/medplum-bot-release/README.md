@@ -17,7 +17,7 @@ Než začneš, přečti [RISK.md](RISK.md).
 | **Kdy ne?** | Píšeš nebo ladíš Bota: použij `medplum-engineering` z marketplace `dokturek-team`. Neschváleného Bota nástroj neposoudí. |
 | **Co připravit?** | Konfigurační soubor, čistý checkout `dokturek-medplum` na připnutém commitu, původní ZIP a `run_id`, který vybral člověk. |
 | **Co dostaneš?** | Stav vrstev vydání (`pass`, `fail`, `not_proven`, `not_applicable`) s kódem důvodu a podklad pro operátora. |
-| **Co zkontrolovat?** | Že `run_id` a commit odpovídají schválení a že každý stav `fail` nebo `not_proven` má dalšího vlastníka. |
+| **Co zkontrolovat?** | Že `run_id` a commit odpovídají schválení a že každý stav `fail` nebo `not_proven` má dalšího vlastníka. Před zápisem ruční kontroly operátora z runbooku, krok 4. |
 
 Zkopíruj a doplň údaje v lomených závorkách:
 
@@ -135,5 +135,5 @@ Nástroj nemá přihlášení ani tokeny. Odebrání:
 
 1. Izolovaný readback: `verifyApprovedMedplumZip` v `dokturek-medplum` připouští jen cíl `https://medplum.test.dokturek.ai`, takže CLI neumí ověřit izolovaný lokální Medplum. Potřeba je změna v `dokturek-medplum` přes jeho Spec Kit (samostatná větev a PR).
 2. Čtecí identita: pro sdílený test není potvrzený účet, který jen čte metadata Botů a bajty Binary. Deploy klient má zápis a do MCP nepatří.
-3. D-03: zápis jednotlivého Bota bere politiku a spouštěče z cest. Neměnnost připravené sady vynucuje jen runbook.
+3. Zbytek po D-03. Soubory politik a spouštěčů při zápisu jednotlivého Bota kontroluje `deploy:shared-bot` (dokturek-medplum spec 020) a vlastník 1. 1. 2027 rozhodl, že to pro výměnu na sdíleném testu stačí. Pro produkci rozhodnuto není. Otevřené zůstávají čtyři díry D-03a až D-03d z [RISK.md](RISK.md): zápis nezná zamýšlený `run_id`, neporovnává audit, popis a tajemství, nehlídá úplnost sady a návrat eReceptu přes běh brány soubory neporovnává. Do opravy je hlídá operátor podle runbooku, kroky 0, 4 a 5.
 4. Popis vydání: sada Botů, spouštěče a tajemství jsou dnes v kódu `dokturek-medplum` (`CANDIDATES`, `APPROVED_DEPLOY_SECRETS`). Jeden deklarativní soubor na sadu by z nich udělal data a nástroj by je mohl kontrolovat i proti ZIPu. Návrh je mimo tento repozitář.

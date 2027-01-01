@@ -17,6 +17,10 @@ Agent smí doporučit jen `PLAN`, `READY_FOR_OPERATOR` nebo `HOLD`.
   Chybí-li některá odpověď, zůstává sdílený zápis v `HOLD`.
 - Checkout `dokturek-medplum` na commitu, který máš v konfiguraci MCP (`medplum_tool_commit`), čistý strom,
   `pnpm install --frozen-lockfile`.
+- Návratový běh musí být vidět v `release_list`. Návrat eReceptu kódem, který schválil jen běh brány, na sdíleném
+  testu nepoužívej: jeho soubory nástroj neporovnává (D-03d).
+- U sady, která volá bránu (eRecept), ověř u vlastníka brány, že brána cíle přijímá kontrakt, který nový Bot posílá.
+  Bez volání SÚKL. Bez potvrzení sadu nevyměňuj.
 - Nic z tohoto runbooku nekontaktuje ČSSZ ani SÚKL. Syntetické podání je samostatný krok se samostatným souhlasem.
 
 ## 1. Původní ZIP (bez Medplumu)
@@ -76,10 +80,22 @@ Hodnotu tajemství nastav v prostředí příkazu, ne v argumentu. Do záznamů 
 
 Po každé chybě nebo nejasné odpovědi stop. Nespouštěj zápis znovu naslepo: nejdřív krok 5.
 
-**Známá mezera (D-03):** CLI pro jednotlivý Bot ověří otisk kódu proti schválení, ale politiku a spouštěče bere
-z cest v argumentech. Ověření celého ZIPu v kroku 2 to samo nevynutí. Proto rozbal ZIP z kroku 1 jen jednou do
-složky jen pro čtení a ber soubory odtud. Na sdíleném testu je výměna do vyřešení této mezery v `HOLD`
-(viz README, Blokátory).
+**Kontroly před každým zápisem.** `deploy:shared-bot` porovná bajty `--policy`, `--subscription` a `--cron` s jedním
+schválením kódu a při rozdílu skončí `bot-release-files-differ` (dokturek-medplum spec 020). Tím je D-03 pro sdílený
+test uzavřená (RISK.md). Čtyři věci nástroj nehlídá, ověř je sám:
+
+1. **Správný běh (D-03a).** Nástroj přijme kterékoli schválené vydání Bota pro cíl, i starší. ZIP z kroku 1 rozbal
+   jen jednou do složky jen pro čtení a ber soubory odtud. Před zápisem porovnej `shasum -a 256 <bot>.js` s otiskem
+   Bota v plánu zvoleného `run_id`.
+2. **Audit, popis a tajemství (D-03b).** Nástroj je se schválením neporovnává; projde i audit `never`. Hodnoty auditu a
+   jména tajemství opiš z plánu. Nepřidávej `--set-secret`, který v plánu není, a žádný z plánu nevynechej.
+3. **Úplná sada (D-03c).** Zápis je po jednom Botu. Odškrtni každého Bota z plánu; skončit v půlce sady je přerušení
+   podle kroku 6.
+4. **Návrat přes běh brány (D-03d).** Nasazuj jen běh, který ukáže `release_list`. Kód eReceptu schválený jen během
+   brány nástroj přijme bez porovnání souborů: vypíše `WARNING <bot>: files NOT compared with a release` a rovnou
+   zapisuje, zastavit ho už nestihneš. Výsledek s `releaseFiles: not-compared` je přerušení podle kroku 6.
+
+`bot-release-files-differ` nebo `bot-release-unapproved` znamená stop. Nehledej jiný soubor, který projde.
 
 ## 5. Zpětné čtení (`INSTALLED → VERIFIED`)
 
@@ -102,10 +118,11 @@ Výsledek ulož jako záznam pro agenta do `EVIDENCE_DIR/<run_id>.<profil>.readb
 ```
 
 Pro `local-synthetic` je `target` loopback (`http://127.0.0.1:<port>`). Do záznamu nic nepřidávej:
-agent záznam s jiným tvarem odmítne. Readback dokládá projekt, všechny Boty sady, runtime, audit a SHA-256 skutečných
+agent záznam s jiným tvarem odmítne. `$RUN_ID` je běh, který jsi zamýšlel nasadit, ne ten, který by prošel: jen tak
+zpětné čtení odhalí starší vydání (D-03a) a neúplnou sadu (D-03c). Readback dokládá projekt, všechny Boty sady, runtime, audit a SHA-256 skutečných
 bajtů. Nedokládá účinné politiky, spouštěče v ordinacích ani přejímku. Ty ověř zvlášť:
 politiky všech Botů sady proti ZIPu (bez `id` a `meta`), spouštěče v každé ordinaci (jen sada se spouštěči),
-přístup běžného uživatele. U Bota jen s `execute` patří do přejímky kouřové `$execute` se syntetickým vstupem na
+přístup běžného uživatele a jména tajemství v projektu `dokturek-bots` proti plánu (D-03b; jen jména, ne hodnoty). U Bota jen s `execute` patří do přejímky kouřové `$execute` se syntetickým vstupem na
 lokálním Medplumu a ověření, že ho najde a smí volat jen role podle jeho politiky.
 
 ## 6. Přerušení uprostřed výměny
